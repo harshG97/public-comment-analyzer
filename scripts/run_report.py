@@ -182,7 +182,7 @@ async def main():
             facts_here.append(("Final rule", f"{why}. This summary covers the comments only"))
         mood = sentiment.get(d)
         report = writer.render(title, facts_here, overview, body, arguments[d], f"report_arguments{suffix}.md", after_body,
-                               sentiment=mood[0] if mood else "", stance_counts=stances[d])
+                               sentiment=mood[0] if mood else "")
         (base / d / f"sentiment{suffix}.json").write_text(json.dumps(
             {"sentiment": mood[0] if mood else None, "reason": mood[1] if mood else None, "stance_counts": stances[d]}, indent=1),
             encoding="utf-8")

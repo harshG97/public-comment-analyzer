@@ -134,9 +134,8 @@ def test_the_report_fills_in_counts_and_leaves_out_what_was_removed():
     assert "A commenter said parts take months to arrive. *(1 comment; A1.1)*" in report
     assert "Most commenters agree." not in report and "removed" not in report.lower()  # dropped without a section of its own
     assert "Overall sentiment" not in report
-    with_mood = render("Widget safety", [], [Section("", [good])], [], arguments, sentiment="in favour", stance_counts="2 modify, 1 support")
-    assert ("## Overall sentiment\n\n**In favour.** This is a model's reading of the comments as a whole. "
-            "Counted from the data, comments by main stance: 2 modify, 1 support.\n\n## At a glance") in with_mood
+    with_mood = render("Widget safety", [], [Section("", [good])], [], arguments, sentiment="in favour")
+    assert "## Overall sentiment\n\n**In favour.** This is a model's reading of the comments as a whole.\n\n## At a glance" in with_mood
     appendix = render_appendix("Widget safety", arguments, lambda a: ("We need more time.", "k1"))
     assert "## A1. Longer deadline" in appendix and "*modify; 3 comments: 2 industry, 1 individual*" in appendix
     assert "- **A1.1 Parts take months** (1): Replacement parts take months to arrive." in appendix

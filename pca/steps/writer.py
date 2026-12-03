@@ -15,8 +15,8 @@ sees the most widely made arguments in the docket and returns a few opening
 statements. Both use the same prompt and the same statement format.
 
 A third, small call judges the overall sentiment of the comments: in favour,
-neutral or against. The label is the model's; the counts printed beside it are
-computed from the data.
+neutral or against. The label is the model's. The counted stances stay in the
+facts table.
 
 Everything here is pure: build requests, read results, render. The checks on
 what the model wrote are in report_check.py.
@@ -254,13 +254,13 @@ def _labels(arguments: list[Argument]) -> dict[str, str]:
 
 def render(title: str, facts: list[tuple[str, str]], overview: list[Section], body: list[tuple[str, list[Section]]],
            arguments: list[Argument], appendix_name: str = "", after_body: list[str] | None = None,
-           sentiment: str = "", stance_counts: str = "") -> str:
+           sentiment: str = "") -> str:
     """The summary as markdown. Counts and labels are filled in here, never by the model.
 
     facts: (label, value) rows computed by the caller. body: (topic, sections) pairs; topic is "" for a docket that
     was not split. appendix_name: the file that lists every argument, linked from the header. after_body: ready-made
     lines placed after the sections, such as what the agency answered. sentiment: the model's label for the comments
-    as a whole, shown before the overview with stance_counts, the counted stances, beside it.
+    as a whole, shown before the overview. The counted stances are a row of the facts table.
 
     Statements that failed a check are left out without a trace here; they stay in the report's JSON file.
     """
@@ -283,9 +283,8 @@ def render(title: str, facts: list[tuple[str, str]], overview: list[Section], bo
            f"Every argument, with its points and a quote from a comment, is listed{where}.", "",
            "| | |", "|---|---|"] + [f"| {name} | {value} |" for name, value in facts] + [""]
     if sentiment:
-        counted = f" Counted from the data, comments by main stance: {stance_counts}." if stance_counts else ""
         out += ["## Overall sentiment", "",
-                f"**{sentiment.capitalize()}.** This is a model's reading of the comments as a whole.{counted}", ""]
+                f"**{sentiment.capitalize()}.** This is a model's reading of the comments as a whole.", ""]
     if kept(overview):
         out += ["## At a glance", ""] + [line(st) for s in kept(overview) for st in s.statements] + [""]
     for topic, sections in body:
