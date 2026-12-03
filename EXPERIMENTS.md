@@ -46,6 +46,7 @@ All runs are from 2 December 2026. "Dev set" is the five small dockets in `dev_s
 | 32 | Clustering a 500-comment slice of ICEB-2025-0001, current settings against cheap ones | Cheap settings cost 59% less but left 4.4% of claims unplaced (0.5% now). A full run would still take about $20 of the $22 left | Pending; recommended not to run the full docket |
 | 33 | Listing points from the whole docket, without topics, on the two 140-comment dockets | As good or better on both, and much better on the hawk docket (kept apart by argument 69.5% to 98.2%); about 40% cheaper; points are coarser | Adopted: no topics up to 1,100 claims |
 | 34 | The slice again, cheap settings with piles of about 1,000 claims | About $0.65 against $0.98 (small piles) and $2.41 (current); kept apart by argument 96.6%, but 6.2% of claims unplaced | Pending |
+| 35 | The four featured dockets, finished and open reports, with the current pipeline | Sentiment right on all four, including the first "neutral". The EPA HFC finished report left out 33 of the 83 arguments it was told to cover; its clustering is fragmented (263 arguments) | Pending: fix writer coverage on long lists, and bigger topic piles |
 
 ## Entries
 
@@ -453,6 +454,23 @@ The cost is approximate: the featured run was clustering at the same time and th
 - **Full run, projected.** With 500 long typed comments read, about 30,000 claims: clustering about $4, reading $8.58, matching about $2, report about $0.50, so about $15. With Sonnet assigning claims (fewer unplaced), about $3 more.
 - **Decision.** Pending. Cost: about $0.65.
 
+### 35. The featured dockets
+
+- **Run.** `run_docket.py` on the four featured dockets (`--name featured`, batch), once as finished rules and once with `--open`. Reading and agency matching came from the cache; clustering and writing were new. Clustering without topics up to 1,100 claims (entry 33), so only the EPA docket was split.
+- **Result.**
+
+| Docket | Comments, claims | Arguments, points | Sentiment (counted stances) | Finished report: words, chosen arguments cited | Open report: words, chosen arguments cited |
+|---|---|---|---|---|---|
+| FWS-R1-ES-2007-0024 (hawk) | 140, 1,016 | 25, 140 | against (125 oppose, 5 support) | 1,972, 14 of 14 | 1,485, 11 of 11 |
+| APHIS-2020-0101 | 140, 686 | 32, 72 | in favour (133 support) | 1,317, 19 of 19 | 997, 6 of 6 |
+| AMS-NOP-19-0106 | 60, 331 | 34, 88 | against (29 oppose, 22 support) | 1,222, 11 of 11 | 860, 4 of 4 |
+| EPA-HQ-OAR-2022-0430 | 102, 1,714 | 263, 638 | neutral (43 modify, 36 oppose, 16 support) | 6,402, 50 of 83 | 1,998, 15 of 15 |
+
+One statement removed in all eight reports (a quantity word). Cost of both runs about $1.
+
+- **Reading it.** The sentiment labels hold up, and this is the first "neutral": the model read the 43 modify comments on the EPA docket as accepting the rule with changes. On AMS, a divided docket, it chose "against" from the most widely made argument (40 comments) rather than "neutral"; arguable either way. Two problems, both on the EPA docket. First, the finished report left out 33 of the 83 arguments code chose for it, all of them made by one or two commenters and answered by the agency; 13 of them in one section that had 29 to cover. The writer was told to cover each one and did not, so the instruction alone does not hold on long lists. Second, at 1,714 claims the docket was split into 13 topics of about 150 claims, which gave 638 points and 263 arguments, far more fragmented than the unsplit dockets.
+- **Decision.** Pending: (1) make coverage hold, either by giving the writer fewer arguments per call or by adding a line built in code for any chosen argument the writer left out; (2) piles of about 1,000 claims when a docket is split (entries 33 and 34). Cost: about $1.
+
 ## Choices made without an experiment
 
 | Choice | Why | Open risk |
@@ -474,4 +492,4 @@ With $29.05 spent and $35.95 left, the split was changed: $9 for the remaining b
 
 ## Spend
 
-$45.21 of $65 after entry 34: development $16.17, evaluation $19.74, featured $9.30 (including the featured run, in progress).
+$46.18 of $65 after entry 35: development $16.17, evaluation $19.74, featured $10.27.
