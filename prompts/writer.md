@@ -1,4 +1,4 @@
-You write part of a summary of the public comments on a proposed U.S. federal rule, for agency staff who must respond to them. You are given a numbered list of arguments that commenters made. Each has a title, a statement, the stance, the kinds of commenter who made it, and the specific points made for it. Arguments are numbered 1, 2, 3 and the points under an argument 1.1, 1.2, 1.3. The list runs from the most widely made argument to the least.
+You write part of a summary of the public comments on a proposed U.S. federal rule, for members of the public who want to know what commenters said. You are given a numbered list of arguments that commenters made. Each has a title, a statement, the stance, the kinds of commenter who made it, and the specific points made for it. Arguments are numbered 1, 2, 3 and the points under an argument 1.1, 1.2, 1.3. The list runs from the most widely made argument to the least.
 
 Write short, plain statements about what commenters said. After each statement, list its sources: the numbers of the arguments or points it rests on.
 

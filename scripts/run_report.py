@@ -17,6 +17,11 @@ ones the writer judges the agency would have to answer. "complete" covers every 
 Writes report_<style>.md (the summary), report_<style>.json (its statements, for comparing runs) and
 report_arguments.md (every argument, with points and quotes) in each docket folder. Add --dry-run to see the
 projected cost of the first round.
+
+A rule can be open or finished. For a finished rule the summary gets one more section, "What the agency answered",
+and a file report_agency.md with the agency's own words. Both are built in code from data/reference/<docket>.jsonl
+(scripts/build_reference.py) and matches.jsonl (scripts/run_eval.py); the writer never sees the agency's text.
+When either file is missing the rule is treated as open. --no-agency treats every rule as open.
 """
 import argparse
 import asyncio
@@ -29,9 +34,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from pca.budgets import BUDGETS  # noqa: E402
 from pca.data.assemble import load_labelled_docket  # noqa: E402
+from pca.evaluation.judge import Match  # noqa: E402
+from pca.evaluation.reference import scored  # noqa: E402
 from pca.llm import LLM  # noqa: E402
-from pca.schemas import Argument, Claim  # noqa: E402
-from pca.steps import report_check, writer  # noqa: E402
+from pca.schemas import Argument, Claim, ReferenceClaim  # noqa: E402
+from pca.steps import agency, report_check, writer  # noqa: E402
 from pca.steps.verifier import rule_name  # noqa: E402
 from pca.store import Store  # noqa: E402
 
@@ -74,6 +81,8 @@ async def main():
     parser.add_argument("--runs", default="data/runs")
     parser.add_argument("--cache", default=".cache/pca.db")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--no-agency", action="store_true", help="treat every rule as open: leave out what the agency answered")
+    parser.add_argument("--reference", default="data/reference", help="folder with the agency points of finished rules")
     args = parser.parse_args()
     batch = args.mode == "batch"
     suffix = f"_{args.tag}" if args.tag else ""
@@ -126,6 +135,7 @@ async def main():
           f"{'2+ comment arguments cited':>27} {'all arguments cited':>20} {'words':>6}   style: {args.style}")
     totals = Counter()
     words = {}
+    answered = {}
     for d in docket_ids:
         overview = drafted.get((d, "overview", ""), [])
         body = [(key[2], sections) for key, sections in drafted.items() if key[0] == d and key[1] == "sections"]
@@ -148,8 +158,20 @@ async def main():
             return (text[:500] + ("..." if len(text) > 500 else ""), claim.comment_id)
 
         title = dockets[d].title or d
-        report = writer.render(title, facts_for(dockets[d], claims[d], arguments[d]), overview, body, arguments[d],
-                               f"report_arguments{suffix}.md")
+        facts = facts_for(dockets[d], claims[d], arguments[d])
+        reference_path, matches_path = Path(args.reference) / f"{d}.jsonl", base / d / "matches.jsonl"
+        after_body = []
+        if not args.no_agency and reference_path.exists() and matches_path.exists():
+            answers = agency.build(scored([ReferenceClaim(**row) for row in read_jsonl(reference_path)]),
+                                   [Match(**row) for row in read_jsonl(matches_path)], arguments[d], dockets[d].final_rules)
+            after_body = agency.render_summary(answers, arguments[d], cited, f"report_agency{suffix}.md", f"report_arguments{suffix}.md")
+            (base / d / f"report_agency{suffix}.md").write_text(agency.render_detail(title, answers, arguments[d]), encoding="utf-8")
+            answered[d] = agency.stats(answers, arguments[d], cited)
+            facts.append(("Final rule", "Published. What the agency answered is at the end of this summary"))
+        else:
+            why = "Left out of this run" if args.no_agency else "Not in the data"
+            facts.append(("Final rule", f"{why}. This summary covers the comments only"))
+        report = writer.render(title, facts, overview, body, arguments[d], f"report_arguments{suffix}.md", after_body)
         (base / d / f"report_{args.style}{suffix}.md").write_text(report, encoding="utf-8")
         (base / d / f"report_arguments{suffix}.md").write_text(writer.render_appendix(title, arguments[d], quote_of), encoding="utf-8")
         (base / d / f"report_{args.style}{suffix}.json").write_text(json.dumps([
@@ -173,6 +195,15 @@ async def main():
     print("'by model': statements the clean-context check found unsupported by the arguments they cite.")
     print(f"wrote report_{args.style}{suffix}.md, report_{args.style}{suffix}.json and report_arguments{suffix}.md "
           f"in each docket folder under {base}/")
+    if answered:
+        print(f"\nfinished rules, what the agency answered (report_agency{suffix}.md):")
+        print(f"{'docket':26} {'agency points':>14} {'matched':>8} {'arguments answered':>19} {'of them not in the summary':>27}")
+        for d, n in answered.items():
+            print(f"{d:26} {n['points']:>14} {n['points_matched']:>8} {str(n['answered']) + ' of ' + str(n['arguments']):>19} "
+                  f"{n['answered_not_in_summary']:>27}")
+    open_rules = [d for d in docket_ids if d not in answered]
+    if open_rules:
+        print(f"\ntreated as open rules (no agency answers): {', '.join(open_rules)}")
     print("\nspend so far:")
     for line in llm.store.summary():
         if line["purpose"].startswith(("writer", "report")):

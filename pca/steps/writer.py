@@ -49,10 +49,11 @@ _OVERVIEW = ("Return an overview: three to six statements that tell a reader wha
              "starting with the most widely made positions and including the main disagreement if there is one.")
 _SECTIONS = "Return the sections of the summary. Group related arguments under a short heading, and under each heading write the statements. "
 # Two styles of summary. Both get the same checks, counts and arguments file.
-#   selective  the writer must cover every argument made by more than one commenter and judges which single-commenter
-#              arguments the agency would have to answer. Shorter. The arguments file is the complete record.
-#   complete   the writer must cover every argument, with rules for how many statements each gets, and is shown which
-#              single-commenter points share a comment. About half as long again on the dev set.
+#   selective  written for the public. The writer must cover every argument made by more than one commenter and judges
+#              which single-commenter arguments the agency would have to answer. Shorter. The arguments file is the
+#              complete record, and for a finished rule steps/agency.py lists every argument the agency answered.
+#   complete   written for agency staff. The writer must cover every argument, with rules for how many statements each
+#              gets, and is shown which single-commenter points share a comment. About half as long again on the dev set.
 STYLES = {
     "selective": {"prompt": "writer", "tags": False,
                   "overview": _OVERVIEW, "sections": _SECTIONS + "Cover every argument that more than one commenter made."},
@@ -214,11 +215,12 @@ def _labels(arguments: list[Argument]) -> dict[str, str]:
 
 
 def render(title: str, facts: list[tuple[str, str]], overview: list[Section], body: list[tuple[str, list[Section]]],
-           arguments: list[Argument], appendix_name: str = "") -> str:
+           arguments: list[Argument], appendix_name: str = "", after_body: list[str] | None = None) -> str:
     """The summary as markdown. Counts and labels are filled in here, never by the model.
 
     facts: (label, value) rows computed by the caller. body: (topic, sections) pairs; topic is "" for a docket that
-    was not split. appendix_name: the file that lists every argument, linked from the header.
+    was not split. appendix_name: the file that lists every argument, linked from the header. after_body: ready-made
+    lines placed after the sections, such as what the agency answered.
     """
     label = _labels(arguments)
     by_id = {a.argument_id: a for a in arguments}
@@ -248,6 +250,7 @@ def render(title: str, facts: list[tuple[str, str]], overview: list[Section], bo
             out += [f"## {topic}", ""]
         for section in sections:
             out += [f"{'###' if topic else '##'} {section.heading or 'Other comments'}", ""] + [line(st) for st in section.statements] + [""]
+    out += list(after_body or [])
     removed = [st for _, sections in [("", overview), *body] for s in sections for st in s.statements if st.problems]
     if removed:
         out += ["## Statements removed by the check", "",
