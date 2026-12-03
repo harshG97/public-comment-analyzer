@@ -11,8 +11,9 @@ Usage, from the project root (needs ANTHROPIC_API_KEY):
     python scripts/run_report.py --dockets configs/dockets/dev_small.txt --mode live
     python scripts/run_report.py --dockets configs/dockets/dev_small.txt --mode live --style complete
 
-Two styles. "selective" (the default) covers every argument made by more than one commenter, and a single-commenter
-argument when it asks for a specific change, challenges the legal basis, disputes a fact or gives a new reason.
+Two styles. "selective" (the default) covers every argument made by more than one commenter. For single-commenter
+arguments the writer uses its judgement, guided by whether one asks for a specific change, challenges the legal basis,
+disputes a fact or gives a new reason.
 "complete" covers every argument, with a fixed number of statements for each.
 
 Writes report_<style>.md (the summary), report_<style>.json (its statements, for comparing runs) and
