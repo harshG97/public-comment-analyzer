@@ -43,6 +43,7 @@ All runs are from 2 December 2026. "Dev set" is the five small dockets in `dev_s
 | 29 | Rerun with one side per statement | No statement cites both sides; the hawk overview gives the support view its own line (5 comments). The open-rule writer kept 34 of 34 single-commenter arguments in CMS, against 8 of 34 one run earlier | Fix adopted. Open-rule judgement is not stable from run to run |
 | 30 | Open rules with the point rule; writer prompt cleaned | Every chosen argument and point covered, nothing removed, no statement on both sides. Open reports 786 to 1,396 words. "At a glance" ran past six statements in 6 of 14 reports | Adopted. "At a glance" left uncapped for now |
 | 31 | Sampling large dockets: tested on dockets read in full, then projected for two ICE dockets | Points from organisations' letters survive; points made only in short individual comments are the weak spot. Both ICE dockets project well over the remaining budget, mostly from clustering | Pending: cut the cost or drop the ICE dockets |
+| 32 | Clustering a 500-comment slice of ICEB-2025-0001, current settings against cheap ones | Cheap settings cost 59% less but left 4.4% of claims unplaced (0.5% now). A full run would still take about $20 of the $22 left | Do not run the full docket on this budget |
 
 ## Entries
 
@@ -391,6 +392,26 @@ Over all five: 93.6% of the agency points still found, stance shares off by 3.6 
 
 - **Decision.** Pending. Either docket alone would take most of what is left. Clustering, not reading, is now the larger cost, and it grows with the number of claims. Cost: $0 (no model calls).
 
+### 32. Clustering a slice of a very large docket
+
+- **Question.** What does clustering cost per claim on a docket the size of ICEB-2025-0001, and what do cheaper settings lose?
+- **Run.** 500 of the comments the sampled plan reads (`run_docket.py --limit 500 --no-report`): read, the final rule's points listed and matched to the claims, then clustered twice. Current settings: Sonnet at default effort for listing and grouping, Sonnet assigning claims to points, up to 25 topics. Cheap settings: low effort, Haiku assigning, up to 60 topics, round 6 in steps.
+- **Result.** 5,172 claims from 499 comments, about 10 per comment. The final rule describes 782 points from public comments; the slice's claims match 432 of them.
+
+| | Current | Cheap |
+|---|---|---|
+| Clustering cost (batch) | $2.41 | $0.98 |
+| Topics, points, arguments | 26, 1,132, 118 | 33, 785, 59 |
+| Claims left unplaced | 28 (0.5%) | 227 (4.4%) |
+| Same-issue pairs kept together, by point / by argument | 32.5% / 76.8% | 32.2% / 65.3% |
+| Different-issue pairs kept apart, by point / by argument | 99.6% / 74.6% | 99.6% / 89.2% |
+
+Other costs of the slice: reading $1.30, listing the rule's points $0.04, matching $2.00 (1,564 calls). Total $6.73, charged to the featured bucket.
+
+- **Reading it.** The cheap settings are not simply worse: they make fewer, more distinct arguments, so fewer different issues share one, but fewer same-issue pairs end up together. The clear loss is unplaced claims, mostly from Haiku's assignment: 4.4% of claims count towards nothing. Point-level figures are the same for both.
+- **Full run, projected.** At 10 claims per comment the full plan (4,492 comments read) gives about 46,000 claims. Clustering: about $22 at current settings, about $9 cheap. Remaining reading about $8.85, matching about $2, report about $0.50. So about $20 with cheap clustering, against $22.43 left in total.
+- **Decision.** Do not run the full docket on this budget. The slice stays as the record of how sampling and clustering behave at this scale. Cost: $6.73.
+
 ## Choices made without an experiment
 
 | Choice | Why | Open risk |
@@ -412,4 +433,4 @@ With $29.05 spent and $35.95 left, the split was changed: $9 for the remaining b
 
 ## Spend
 
-$35.45 of $65 after entry 30: development $15.71, evaluation $19.74.
+$42.57 of $65 after entry 32: development $16.11, evaluation $19.74, featured $6.73. Development includes about $0.40 of a test still running (listing points without topics).
