@@ -503,6 +503,23 @@ One statement removed in all eight reports (a quantity word). Cost of both runs 
 - **Reading it.** No call failed, and every `--open` run reused the arguments of the finished run, so both reports on a docket refer to the same arguments. On EPA, two piles of about 860 claims instead of 13 of about 150 roughly halved the points (638 to 350). There are still 220 arguments, though, so joining arguments across piles leaves many apart. The sentiment label on EPA moved from neutral to against with the new arguments, while the counted stances are unchanged (43 modify, 36 oppose, 16 support): on a divided docket the label is not stable.
 - **A wording slip, fixed.** 11 statements opened "A commenter said" over 2, 14 or 19 comments. The writer is told only which points come from one commenter, and for the rest guessed singular from the claims' wording. Code now makes the opening agree with the count ("Commenters said"); the writer's requests are unchanged, so the reports were rewritten from the cache at no cost. A pronoun later in the sentence can still be singular ("Commenters said it does not object").
 
+### 38. Piles by embedding on the slice, and EPA's many arguments
+
+- **Question.** Can a large docket be cut into piles by embedding (MiniLM, k-means, each pile named by Haiku) instead of a model listing topics and Haiku assigning every claim to one (rounds 1 and 2)?
+- **Run.** `run_cluster.py` on the ICEB-2025-0001 slice with entry 34's cheap settings (low effort, Haiku assigning, `--topic-size 1000`) and `--piles embed`. Only the piles differ from entry 34's big-pile run. Cost $0.55.
+- **Result.**
+
+| | Topics, big piles (entry 34) | Piles by embedding |
+|---|---|---|
+| Piles, points, arguments | 6, 212, 55 | 5, 170, 34 |
+| Claims left unplaced | 6.2% | 6.8% |
+| Same-issue pairs kept together, by point / by argument | 50.7% / 61.7% | 39.8% / 70.0% |
+| Different-issue pairs kept apart, by point / by argument | 98.7% / 96.6% | 99.0% / 80.8% |
+
+- **Reading it.** Worse. Embeddings place claims by subject, and most of the slice argues one position, so the piles overlap: two of the five were both named "Opposition to ending duration of status", and 24 of the 34 arguments were joined across piles. The arguments came out broad: one in five pairs of claims on different agency points shares an argument, against one in thirty with topics. Same-issue claims share a point less often too. The saving is only rounds 1 and 2, a few cents.
+- **EPA's 220 arguments (entry 37).** Not a failure of joining across piles. All three pairs of piles had arguments joined, and the closest unjoined pairs are opposite sides of one issue or different requests. 136 of the 220 arguments come from one comment and 145 hold one point: the docket is 102 long technical letters, about 17 claims each, many with requests no one else made. Those appear in the report only when the agency answered them. One weakness noted, not changed: above 100 arguments, round 6 cuts chunks in the same order at every step, so some pairs may never be compared.
+- **Decision.** Pending. Recommended: keep topics; leave `--piles embed` as an option that is not used.
+
 ## Choices made without an experiment
 
 | Choice | Why | Open risk |
