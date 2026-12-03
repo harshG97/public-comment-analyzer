@@ -549,6 +549,10 @@ One statement removed in all eight reports (a quantity word). Cost of both runs 
   - Listing the points of one topic ("Alternative admission-period and extension designs", 883 claims, 2% of the total) failed four times, so its claims are in no argument. The rest of the unplaced claims come from Haiku's looser assignment.
   - A sampled docket's writer requests changed from run to run: counts summed decimal weights over a set, whose order varies between runs, so nearly tied arguments could swap places in what the writer is shown. Fixed (weights summed in a fixed order); 7 of the report's 19 writer calls can no longer be reused.
 - **Decision.** The report is kept as it is. Featured has $0.05 left.
+- **Fixed afterwards (no API cost; the 883 claims are not recovered).**
+  - A call cut off at the largest output limit (21,000 tokens) is no longer asked again unchanged, live or batch; live calls had made up to four identical attempts.
+  - A pile whose points cannot be listed is listed in halves (every other claim, so each half spans the pile), and a half that fails in quarters. Points found in two parts are joined into one argument in round 5. Tested with a fake model on AMS-NOP-19-0106: when a call can hold 100 claims, its 331 claims are listed in quarters of 83 and nothing is lost.
+  - Joining arguments in steps stops when a step joins fewer than 5% of them, or after 4 steps, and steps after the first deal the arguments out in turn, so arguments that were in different chunks meet.
 
 ## Choices made without an experiment
 

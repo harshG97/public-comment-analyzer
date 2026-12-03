@@ -64,7 +64,7 @@ def test_bad_output_is_retried_once_then_reported(tmp_path):
 
     store, client, llm = make(tmp_path / "b", responder=lambda params: message({"n": 1}, stop_reason="max_tokens"))
     result = asyncio.run(llm.call(request()))
-    assert not result.ok and "max_tokens" in result.error and len(client.calls) == 2
+    assert not result.ok and result.cut_off and len(client.calls) == 1  # a cut-off answer is not asked for again here
     assert asyncio.run(llm.call(request())).cached is False  # failures are never cached
 
 
@@ -144,3 +144,22 @@ def test_failed_calls_are_retried_once_with_more_output_room(tmp_path):
 
     results, failed = asyncio.run(Broken(Store(tmp_path / "d.db"), bucket="test").run_all([short], batch=False))
     assert failed == [short] and not results[short.key].ok
+
+
+def test_a_call_cut_off_at_the_largest_output_limit_is_not_retried_unchanged(tmp_path):
+    from pca.llm import RETRY_MAX_TOKENS, Result
+
+    class CutOff(LLM):
+        seen = []
+
+        async def call_many(self, requests):
+            self.seen.extend(r.max_tokens for r in requests)
+            return {r.key: Result(r.key, None, error="stopped early: max_tokens") for r in requests}
+
+    llm = CutOff(Store(tmp_path / "d.db"), bucket="test")
+    small = Request(model=HAIKU, system="s", user="small", schema={}, purpose="t", max_tokens=16000)
+    large = Request(model=HAIKU, system="s", user="large", schema={}, purpose="t", max_tokens=RETRY_MAX_TOKENS)
+    results, failed = asyncio.run(llm.run_all([small, large], batch=False))
+    # the small one gets one retry with more room; the large one already had it, so it is returned as cut off
+    assert sorted(llm.seen) == [16000, RETRY_MAX_TOKENS, RETRY_MAX_TOKENS]
+    assert {r.user for r in failed} == {"small", "large"} and results[large.key].cut_off and results[small.key].cut_off

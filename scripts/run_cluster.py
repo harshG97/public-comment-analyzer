@@ -142,12 +142,14 @@ async def main(argv: list[str] | None = None):
 
     failures = []  # (label, purpose) of calls that failed even after a retry
 
-    async def run(requests, label):
+    async def run(requests, label, record=True):
+        """record=False: the caller deals with failed calls itself and reports what is still missing."""
         requests = list(requests)
         if requests:
             print(f"{label}: {len(requests)} calls, projected ${llm.projected_cost(requests, batch=batch):.2f} ({args.mode})")
         results, failed = await llm.run_all(requests, batch)
-        failures.extend((label, r.purpose) for r in failed)
+        if record:
+            failures.extend((label, r.purpose) for r in failed)
         return results
 
     big = [d for d in docket_ids if len(claims[d]) > args.split_above]
@@ -193,8 +195,33 @@ async def main(argv: list[str] | None = None):
     piles = {(d, topic): pile for d in docket_ids for topic, pile in buckets[d].items() if pile}
     induce = {key: cluster.induce_request(pile, "points", rules[key[0]], model_defaults=defaults, sample_size=args.induce_sample)
               for key, pile in piles.items()}
-    results = await run(induce.values(), "round 3, list points")
+    results = await run(induce.values(), "round 3, list points", record=False)
     listed = {key: cluster.parse_groups(results.get(request.key), "points") for key, request in induce.items()}
+    # a pile whose points could not be listed, usually because the list ran past the output limit: list each half of
+    # it instead, and each quarter of a half that fails too. The points of the parts are listed together for round 4
+    missing = {key: [piles[key]] for key in piles if not listed[key]}
+    for depth in range(1, cluster.LIST_SPLITS + 1):
+        parts, too_small = [], {}
+        for key, chunks in missing.items():
+            for chunk in chunks:
+                if len(chunk) >= cluster.LIST_SPLIT_MIN:
+                    parts += [(key, half) for half in cluster.halves(chunk)]
+                else:
+                    too_small.setdefault(key, []).append(chunk)  # stays missing
+        if not parts:
+            break
+        again = [cluster.induce_request(half, "points", rules[key[0]], model_defaults=defaults, sample_size=args.induce_sample)
+                 for key, half in parts]
+        results = await run(again, f"round 3, list points of {len(parts)} parts of piles that failed", record=False)
+        missing = too_small
+        for (key, half), request in zip(parts, again):
+            groups = cluster.parse_groups(results.get(request.key), "points")
+            if groups:
+                listed[key] = listed[key] + groups
+            else:
+                missing.setdefault(key, []).append(half)
+    unlisted = sum(len(chunks) for chunks in missing.values())
+    failures.extend(("round 3, list points", "cluster_points") for _ in range(unlisted))
     prepared = {key: cluster.assign_requests(pile, listed[key], "points", rules[key[0]], assign_model) for key, pile in piles.items()}
     results = await run((r for pairs in prepared.values() for r, _ in pairs), "round 4, assign claims to points")
     points, unplaced = {}, {}
@@ -225,7 +252,7 @@ async def main(argv: list[str] | None = None):
     step = 0
     while pending:
         step += 1
-        chunks = {d: cluster.join_chunks(arguments, args.join_max) for d, arguments in pending.items()}
+        chunks = {d: cluster.join_chunks(arguments, args.join_max, step) for d, arguments in pending.items()}
         across = {(d, i): cluster.across_request(chunk, rules[d], model_defaults=defaults)
                   for d, parts in chunks.items() for i, chunk in enumerate(parts)}
         results = await run((r for r in across.values() if r), f"round 6, join arguments across topics (step {step})")
@@ -237,11 +264,12 @@ async def main(argv: list[str] | None = None):
                 grouping = cluster.parse_merge(results.get(request.key) if request else None, len(chunk))
                 joined += [a for a in cluster.combine_across(d, chunk, grouping, commenter) if not a.unclustered]
             alone = [a for a in pending[d] if a.unclustered]
-            shrank = len(joined) < sum(len(chunk) for chunk in parts)
-            if len(parts) > 1 and shrank:
-                pending[d] = joined + alone  # join the results of this step again
+            before_step = sum(len(chunk) for chunk in parts)
+            worth_another = before_step - len(joined) >= max(1, cluster.JOIN_MIN_SHRINK * before_step)
+            if len(parts) > 1 and worth_another and step < cluster.JOIN_MAX_STEPS:
+                pending[d] = joined + alone  # join the results of this step again, dealt out differently
                 continue
-            # done: one call held them all, or a step joined nothing more. Number them with the unclustered ones last
+            # done: one call held them all, a step joined too few to go on, or the steps ran out. Unclustered ones last
             keep = [cluster.Merged("", "", [n]) for n in range(1, len(joined) + 1)]
             built[d] = cluster.combine_across(d, joined + alone, keep, commenter)
             del pending[d]

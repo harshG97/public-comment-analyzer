@@ -67,6 +67,8 @@ ASSIGN_CHUNK = 40      # claims per assignment call
 MIN_TOPIC = 5          # a topic with fewer claims is folded into "Other"
 MAX_TOPICS = 25        # most topics asked for. A very large docket may raise it, so piles stay near TOPIC_SIZE
 JOIN_MAX = 100         # most arguments in one call of round 6; more are joined in steps. 150 once ran out of output room
+JOIN_MIN_SHRINK = 0.05  # joining in steps goes on only while a step joins at least this share of the arguments
+JOIN_MAX_STEPS = 4      # and for at most this many steps (the ICE docket took about 25, joining a few each time)
 
 _GROUP = {"type": "object",
           "properties": {"title": {"type": "string"}, "description": {"type": "string"}},
@@ -118,6 +120,18 @@ class Merged:
 
 def ordered(claims: list[Claim]) -> list[Claim]:
     return sorted(claims, key=lambda c: c.claim_id)
+
+
+LIST_SPLITS = 2        # a pile whose points cannot be listed is listed in halves, and a half that fails in quarters
+LIST_SPLIT_MIN = 40    # piles smaller than this are not split further
+
+
+def halves(claims: list[Claim]) -> list[list[Claim]]:
+    """A pile cut in two for listing its points separately: every other claim, so each half spans the whole pile.
+    Used when one listing call cannot hold all the points, as when one ICE topic was cut off at 21,000 tokens four
+    times. A point found in both halves appears twice; round 5 puts the two in one argument."""
+    claims = ordered(claims)
+    return [claims[0::2], claims[1::2]]
 
 
 def sample(claims: list[Claim], size: int = INDUCE_SAMPLE) -> list[Claim]:
@@ -374,14 +388,21 @@ def across_request(arguments: list[Argument], rule: str = "", model: str = SONNE
                          rule, model, model_defaults)
 
 
-def join_chunks(arguments: list[Argument], join_max: int = JOIN_MAX) -> list[list[Argument]]:
+def join_chunks(arguments: list[Argument], join_max: int = JOIN_MAX, step: int = 1) -> list[list[Argument]]:
     """Round 6 in steps, for a docket with more arguments than one call can group well.
 
-    The numbered arguments, in pile order, are cut into chunks of at most join_max. Each chunk is joined on its
-    own; the results are joined again, until one call holds them all. One chunk means the usual single call.
+    The numbered arguments are cut into chunks of at most join_max, and each chunk is joined on its own. The first
+    step cuts them in pile order. Later steps deal them out in turn, so that arguments that sat in different chunks
+    before now meet; cut in the same order again, a chunk would mostly hold what it held before. One chunk means the
+    usual single call.
     """
     numbered = [a for a in arguments if not a.unclustered]
-    return [numbered[i:i + join_max] for i in range(0, len(numbered), join_max)] or [[]]
+    if len(numbered) <= join_max:
+        return [numbered]
+    count = -(-len(numbered) // join_max)
+    if step == 1:
+        return [numbered[i:i + join_max] for i in range(0, len(numbered), join_max)]
+    return [numbered[i::count] for i in range(count)]
 
 
 def combine_across(docket_id: str, arguments: list[Argument], merged: list[Merged],

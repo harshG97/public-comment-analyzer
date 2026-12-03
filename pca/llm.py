@@ -160,6 +160,11 @@ class Result:
     def ok(self) -> bool:
         return self.data is not None
 
+    @property
+    def cut_off(self) -> bool:
+        """The answer ran into its output limit. Asking again with the same limit gives the same cut-off answer."""
+        return not self.ok and "max_tokens" in (self.error or "")
+
 
 def _parse(message: Any) -> dict:
     """Pull the JSON object out of a response. Raises LLMError if it is not usable."""
@@ -237,7 +242,8 @@ class LLM:
 
     # ---- live calls ----
     async def call(self, request: Request, attempts: int = 2) -> Result:
-        """Run one request now. Uses the cache, retries once on unusable output, never raises on bad output."""
+        """Run one request now. Uses the cache, retries once on unusable output, never raises on bad output.
+        An answer cut off at its output limit is not retried here: the same request would be cut off again."""
         cached = self._cached(request)
         if cached:
             return cached
@@ -253,13 +259,18 @@ class LLM:
             except LLMError as failure:
                 self._record(request, usage, cost, "live-failed")  # failed attempts are still paid for
                 error = str(failure)
+                if "max_tokens" in error:
+                    break
         return Result(request.key, None, error=error)
 
     async def run_all(self, requests: list[Request], batch: bool) -> tuple[dict[str, Result], list[Request]]:
         """Run requests live or as a batch, and retry once the ones that failed.
 
         A retry gets RETRY_MAX_TOKENS of output room, since the usual failure is a long answer cut off at its limit.
-        Results are keyed by the original requests. Returns the results and the requests that failed twice; the
+        A request that already had that much room and was cut off is not retried: the same request would be cut off
+        again (on the ICE docket, four identical attempts of one listing call all stopped at 21,000 tokens). Its result
+        is returned with cut_off set, so the caller can ask for less instead, for example by splitting the input.
+        Results are keyed by the original requests. Returns the results and the requests that still failed; the
         caller must say so, because a step that goes on without them is incomplete.
         """
         requests = list({r.key: r for r in requests}.values())
@@ -267,13 +278,19 @@ class LLM:
             return {}, []
         results = await (self.run_batch(requests) if batch else self.call_many(requests))
         failed = [r for r in requests if not (results.get(r.key) and results[r.key].ok)]
-        if failed:
-            self.log(f"retrying {len(failed)} failed call(s) with up to {RETRY_MAX_TOKENS:,} output tokens")
-            again = {r.key: replace(r, max_tokens=max(r.max_tokens, RETRY_MAX_TOKENS)) for r in failed}
+        hopeless = [r for r in failed if r.max_tokens >= RETRY_MAX_TOKENS and results.get(r.key) and results[r.key].cut_off]
+        retry = [r for r in failed if r not in hopeless]
+        if hopeless:
+            self.log(f"{len(hopeless)} call(s) cut off at {RETRY_MAX_TOKENS:,} output tokens: not retried as they are")
+        if retry:
+            self.log(f"retrying {len(retry)} failed call(s) with up to {RETRY_MAX_TOKENS:,} output tokens")
+            again = {r.key: replace(r, max_tokens=max(r.max_tokens, RETRY_MAX_TOKENS)) for r in retry}
             retried = await (self.run_batch(list(again.values())) if batch else self.call_many(list(again.values())))
             for key, request in again.items():
-                if retried.get(request.key) and retried[request.key].ok:
+                if retried.get(request.key) and (retried[request.key].ok or not results.get(key)):
                     results[key] = retried[request.key]
+                elif retried.get(request.key):
+                    results[key].error = retried[request.key].error  # keep why the last attempt failed
             failed = [r for r in failed if not (results.get(r.key) and results[r.key].ok)]
         return results, failed
 

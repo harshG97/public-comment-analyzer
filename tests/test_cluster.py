@@ -158,6 +158,9 @@ def test_topics_and_joins_scale_with_options():
     chunks = cluster.join_chunks(arguments, join_max=4)
     assert [len(c) for c in chunks] == [4, 4, 2] and all(not a.unclustered for c in chunks for a in c)
     assert len(cluster.join_chunks(arguments)) == 1
+    # later steps deal the arguments out in turn, so arguments from different chunks of the step before meet
+    later = cluster.join_chunks(arguments, join_max=4, step=2)
+    assert [[a.argument_id[-2:].strip(":") for a in c] for c in later] == [["1", "4", "8", "12"], ["2", "6", "9"], ["3", "7", "11"]]
     request = cluster.induce_request([], "points", model_defaults=False)
     assert not request.model_defaults and cluster.induce_request([], "points").model_defaults
 
@@ -194,3 +197,14 @@ def test_pile_settings_are_recorded_only_for_piles_by_embedding():
     assert "piles" not in plain  # arguments clustered before the option existed still match
     embedded = module.settings(module.build_parser().parse_args(["--dockets", "x.txt", "--piles", "embed", "--embed-model", "gemma"]))
     assert embedded == {**plain, "piles": "embed", "embed_model": "gemma"}
+
+
+def test_a_pile_is_halved_by_taking_every_other_claim():
+    from pca.schemas import Claim
+    from pca.steps import cluster
+
+    claims = [Claim(claim_id=f"X-{n:02d}", comment_id=f"c{n}", docket_id="X", text=f"t{n}", stance="oppose", sentence_ids=[1])
+              for n in range(7)]
+    first, second = cluster.halves(list(reversed(claims)))
+    assert [c.claim_id for c in first] == ["X-00", "X-02", "X-04", "X-06"]
+    assert [c.claim_id for c in second] == ["X-01", "X-03", "X-05"]
