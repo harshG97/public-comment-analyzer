@@ -34,7 +34,8 @@ All runs are from 2 December 2026. "Dev set" is the five small dockets in `dev_s
 | 20 | Clustering on two 140-comment dockets (topic split) | Every claim placed, but one position repeated in each topic | Join arguments across topics |
 | 21 | Joining arguments across topics | One position is one argument again. On a one-sided docket that argument is huge | Adopted; the detail lives at the point level |
 | 22 | Shortening the report by combining statements | Two attempts made it longer, and a new check deleted good statements | Stop tuning. Keep the complete version; "At a glance" is the short read |
-| 23 | Writer styles side by side: selective and complete | Selective is a third shorter but leaves out a fifth of the agency points the readers found | Pending. The numbers favour complete |
+| 23 | Writer styles side by side: selective and complete | Selective is a third shorter but leaves out a fifth of the agency points the readers found | Superseded by 24 |
+| 24 | Selective writer with an explicit test for single-commenter arguments, public audience | Every argument came in: 93 of 93. Selective is now as complete as complete, at 9,219 words against 10,029 | Keep the test. Small dockets cannot be shortened by a content rule |
 
 ## Entries
 
@@ -222,7 +223,25 @@ Agency points carried, by docket (selective, complete, of found): APHIS-2013-005
 
 - **Reading it.** An agency point counts as carried when a claim the judge matched to it sits in an argument that a kept statement cites. The selective writer was told to keep the single-commenter arguments the agency would have to answer, and it picked badly: 23 agency points rest on arguments it left out, 12 of them in the CMS docket, where almost every argument comes from one commenter. In small dockets the agency mostly answers points one commenter made, so "said by more than one" is the wrong filter. On the two dockets with few arguments (12 and 14) the two styles are the same length.
 - **Limits.** Five small dockets. The measure was computed with a one-off script from `report_<style>.json`, `arguments.jsonl` and `matches.jsonl`; it is not a column in `run_report.py` yet.
-- **Decision.** Pending. The numbers favour complete as the default, with selective kept as an option. Cost: $0.05.
+- **Decision.** Superseded by entry 24, after the audience was set to the public. Cost: $0.05.
+
+### 24. An explicit test for single-commenter arguments
+
+- **Question.** The selective writer chose badly which single-commenter arguments to keep (entry 23). Does a stated test fix that, and how much length does it cost?
+- **Change.** The audience line now says the public. The sentence "can still be worth a statement if it raises something the agency would have to answer" became: a single-commenter argument gets one statement if it asks for a specific change to the rule, challenges its legal basis, disputes a fact or data the agency relied on, or gives a reason no other argument gives; it is left out only if it expresses general support or opposition without a new reason.
+- **Result.** Five development dockets, summary only (the agency section is not counted).
+
+| | Selective before | Selective with the test | Complete |
+|---|---|---|---|
+| Words | 6,763 | 9,219 | 10,029 |
+| Statements written, kept | 174, 170 | 266, 262 | 278, 274 |
+| Arguments from two or more comments cited | 46 of 46 | 46 of 46 | 45 of 46 |
+| Arguments from one comment cited | 40 of 93 | 93 of 93 | 93 of 93 |
+| Agency points found by the readers that the report carries | 93 of 116 | 116 of 116 | 115 of 116 |
+
+- **Reading it.** The writer left out nothing. That is mostly correct and not laziness: 61 of the 93 single-commenter arguments have the stance "modify", and most of the rest dispute a fact or give their own reason. Bare support or opposition from one commenter rarely survives as its own argument, because clustering folds it into a broad one. About five arguments could have been dropped on a strict reading (for example "Welcome conforming definition changes"), and the clause about a new reason, which was added to close a gap in the wording, probably let them in. The one-statement limit held for 87 of 93.
+- **Limits.** Five small dockets. On a large docket more single-commenter arguments may be general, so the test may cut more there. Not tried.
+- **Decision.** Keep the test. On small dockets the length of the summary follows the number of distinct arguments, and no rule about content shortens it without losing something the agency answered. "At a glance" (about 140 to 220 words) is the short read. Cost: $0.60.
 
 ## Choices made without an experiment
 
@@ -241,4 +260,4 @@ With $29.05 spent and $35.95 left, the split was changed: $9 for the remaining b
 
 ## Spend
 
-$32.13 of $65 after entry 23: development $12.39, evaluation $19.74.
+$32.73 of $65 after entry 24: development $12.99, evaluation $19.74.
