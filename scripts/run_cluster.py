@@ -26,7 +26,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from pca.data.assemble import load_labelled_docket  # noqa: E402
+from pca.data.assemble import fill_commenter_groups, load_labelled_docket  # noqa: E402
 from pca.evaluation import judge  # noqa: E402
 from pca.evaluation.grouping import pair_agreement  # noqa: E402
 from pca.budgets import BUDGETS  # noqa: E402
@@ -68,7 +68,7 @@ def render(docket, arguments, claims_by_id) -> str:
     return "\n".join(lines)
 
 
-async def main():
+async def main(argv: list[str] | None = None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--dockets", required=True, help="file with one docket ID per line")
     parser.add_argument("--config", default="both readers", help="which configuration's claims to cluster")
@@ -81,7 +81,7 @@ async def main():
     parser.add_argument("--runs", default="data/runs")
     parser.add_argument("--cache", default=".cache/pca.db")
     parser.add_argument("--dry-run", action="store_true")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     batch = args.mode == "batch"
     assign_model = MODELS[args.assign_model]
 
@@ -90,6 +90,8 @@ async def main():
     name = args.config.replace(" ", "_")
     llm = LLM(Store(args.cache), bucket=args.bucket, budget_usd=BUDGETS[args.bucket])
     dockets = {d: load_labelled_docket(d) for d in docket_ids}
+    for d in docket_ids:
+        fill_commenter_groups(dockets[d], base / d / "commenters.json")  # only for dockets DOCKET has no labels for
     claims = {}
     for d in docket_ids:
         path = base / d / f"{name}.jsonl"

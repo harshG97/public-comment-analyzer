@@ -191,3 +191,20 @@ def test_real_docket_loads():
     for comment in docket.comments:
         assert "".join(comment.text[s.start:s.end] for s in comment.sentences) == comment.text
         assert len(comment.text) <= 8000 * 4
+
+
+def test_readers_fill_the_kind_of_commenter_only_where_docket_has_none(tmp_path):
+    import json as _json
+
+    from pca.data.assemble import fill_commenter_groups
+    from pca.schemas import Comment, Docket
+
+    docket = Docket(docket_id="X-1", agency="X", comments=[
+        Comment(comment_id="c1", docket_id="X-1", text="a", commenter_group="industry"),
+        Comment(comment_id="c2", docket_id="X-1", text="b"),
+        Comment(comment_id="c3", docket_id="X-1", text="c")])
+    assert fill_commenter_groups(docket, tmp_path / "missing.json") == 0
+    path = tmp_path / "commenters.json"
+    path.write_text(_json.dumps({"c1": "individual", "c2": "advocacy"}))
+    assert fill_commenter_groups(docket, path) == 1
+    assert [c.commenter_group for c in docket.comments] == ["industry", "advocacy", None]  # DOCKET's label wins

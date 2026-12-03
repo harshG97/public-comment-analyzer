@@ -43,7 +43,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from pca.budgets import BUDGETS  # noqa: E402
-from pca.data.assemble import load_labelled_docket  # noqa: E402
+from pca.data.assemble import fill_commenter_groups, load_labelled_docket  # noqa: E402
 from pca.evaluation.judge import Match  # noqa: E402
 from pca.evaluation.reference import scored  # noqa: E402
 from pca.llm import LLM  # noqa: E402
@@ -80,7 +80,7 @@ def facts_for(docket, claims, arguments) -> list[tuple[str, str]]:
     ]
 
 
-async def main():
+async def main(argv: list[str] | None = None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--dockets", required=True, help="file with one docket ID per line")
     parser.add_argument("--config", default="both readers", help="which configuration's claims the arguments were built from")
@@ -95,7 +95,7 @@ async def main():
                         help="also run the clean-context model check on every statement (off by default)")
     parser.add_argument("--no-agency", action="store_true", help="treat every rule as open: leave out what the agency answered")
     parser.add_argument("--reference", default="data/reference", help="folder with the agency points of finished rules")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     batch = args.mode == "batch"
     suffix = f"_{args.tag}" if args.tag else ""
     name = f"report_{args.style}{'_open' if args.no_agency else ''}{suffix}"  # --no-agency writes beside the finished-rule report
@@ -109,6 +109,7 @@ async def main():
         if not path.exists():
             raise SystemExit(f"{path} is missing. Run scripts/run_cluster.py on this list first.")
         dockets[d] = load_labelled_docket(d)
+        fill_commenter_groups(dockets[d], base / d / "commenters.json")  # only for dockets DOCKET has no labels for
         arguments[d] = [Argument(**row) for row in read_jsonl(path)]
         claims[d] = [Claim(**row) for row in read_jsonl(base / d / f"{args.config.replace(' ', '_')}.jsonl")]
 
