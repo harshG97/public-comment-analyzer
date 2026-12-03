@@ -34,6 +34,7 @@ All runs are from 2 December 2026. "Dev set" is the five small dockets in `dev_s
 | 20 | Clustering on two 140-comment dockets (topic split) | Every claim placed, but one position repeated in each topic | Join arguments across topics |
 | 21 | Joining arguments across topics | One position is one argument again. On a one-sided docket that argument is huge | Adopted; the detail lives at the point level |
 | 22 | Shortening the report by combining statements | Two attempts made it longer, and a new check deleted good statements | Stop tuning. Keep the complete version; "At a glance" is the short read |
+| 23 | Writer styles side by side: selective and complete | Selective is a third shorter but leaves out a fifth of the agency points the readers found | Pending. The numbers favour complete |
 
 ## Entries
 
@@ -203,6 +204,26 @@ All runs are from 2 December 2026. "Dev set" is the five small dockets in `dev_s
 - **Result 2.** Longer again: 9,710 words, 274 statements. But complete and clean: 138 of 139 arguments cited, 4 statements removed, no singular or plural mismatches left.
 - **Decision.** Stop tuning. Length follows the number of points, and the writer lists them faithfully. Keep the complete version, with "At a glance" as the short read and the arguments in a separate file. Cost of the two runs: about $0.95.
 
+### 23. Writer styles side by side
+
+- **Question.** Is the shorter "selective" report (the run-2 instruction) good enough, or does it leave out things that matter?
+- **Run.** Both styles on the five development dockets, with every code fix since run 2 kept: rewording to "A commenter", "At a glance", the separate arguments file, the coverage count. The writer calls were cached; only the check on the selective statements was new.
+- **Result.**
+
+| | Selective | Complete |
+|---|---|---|
+| Words, five reports | 6,763 | 10,029 |
+| Statements written, kept | 174, 170 | 278, 274 |
+| Arguments from two or more comments cited | 46 of 46 | 45 of 46 |
+| Arguments from one comment cited | 40 of 93 | 93 of 93 |
+| Agency points found by the readers that the report carries | 93 of 116 (80.2%) | 115 of 116 (99.1%) |
+
+Agency points carried, by docket (selective, complete, of found): APHIS-2013-0055 19, 25 of 25. CMS-2018-0110 1, 13 of 13. EPA-R05-OAR-2021-0536 55, 59 of 60. FAA-2017-0782 9, 9 of 9. FWS-R1-ES-2022-0061 9, 9 of 9.
+
+- **Reading it.** An agency point counts as carried when a claim the judge matched to it sits in an argument that a kept statement cites. The selective writer was told to keep the single-commenter arguments the agency would have to answer, and it picked badly: 23 agency points rest on arguments it left out, 12 of them in the CMS docket, where almost every argument comes from one commenter. In small dockets the agency mostly answers points one commenter made, so "said by more than one" is the wrong filter. On the two dockets with few arguments (12 and 14) the two styles are the same length.
+- **Limits.** Five small dockets. The measure was computed with a one-off script from `report_<style>.json`, `arguments.jsonl` and `matches.jsonl`; it is not a column in `run_report.py` yet.
+- **Decision.** Pending. The numbers favour complete as the default, with selective kept as an option. Cost: $0.05.
+
 ## Choices made without an experiment
 
 | Choice | Why | Open risk |
@@ -219,4 +240,4 @@ With $29.05 spent and $35.95 left, the split was changed: $9 for the remaining b
 
 ## Spend
 
-$32.08 of $65 after entry 22: development $12.35, evaluation $19.74.
+$32.13 of $65 after entry 23: development $12.39, evaluation $19.74.
