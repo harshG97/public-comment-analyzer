@@ -26,11 +26,16 @@ set so that what the ledger has left matches the $21 actually left:
     live          $1.11 left (limit $1.99 spent + $1.11), down from $10.01: live demo runs are not needed for now
 
 The limits now add up to $71.21 against the $65 actually budgeted, because of the ledger's overcount.
+
+Changed once more 3 December 2026 (Harsh's decision): the ICE run spent $14.49 of featured's $17 on reading, matching
+and the first clustering rounds, then stopped before round 4, which with Sonnet assigning claims would have cost
+$11.87. It is finished with Haiku assigning (about $2.20 to $2.70 more), so development's $2.13 moves to featured:
+development has nothing left (the remaining work needs no API calls), featured has $4.64.
 """
 BUDGETS = {
-    "development": 18.30,
+    "development": 16.17,
     "evaluation": 20.50,
-    "featured": 29.31,
+    "featured": 31.44,
     "live": 3.10,
 }
 TOTAL = 65.00   # the real budget; the limits above add up to more because the ledger overcounts (see above)
