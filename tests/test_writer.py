@@ -201,3 +201,12 @@ def test_a_statement_that_cites_both_sides_is_removed():
     assert report_check.code_problems(both, by_id) == ["cites arguments on opposite sides, so its count would mix them"]
     change = Statement("Commenters supported the exemption and asked for more time.", [("X-1::arg::1.1", None), ("X-1::arg::1.2", None)])
     assert report_check.code_problems(change, by_id) == []  # support beside a request for a change is not two sides
+
+
+def test_a_statement_over_several_comments_does_not_open_with_a_commenter():
+    from pca.steps.writer import agree
+
+    assert agree("A commenter said the fee is too high.", 14) == "Commenters said the fee is too high."
+    assert agree("A commenter's letter asked for more time.", 2) == "Commenters' letter asked for more time."
+    assert agree("A commenter said the fee is too high.", 1) == "A commenter said the fee is too high."
+    assert agree("Commenters said the fee is too high.", 5) == "Commenters said the fee is too high."

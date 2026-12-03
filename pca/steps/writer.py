@@ -252,6 +252,17 @@ def parse(result: Result | None, kind: str, shown: list[Argument], points: dict[
     return sections
 
 
+_SINGLE = re.compile(r"^(?:A|One) commenter('s)?\b")
+
+
+def agree(text: str, comments: float) -> str:
+    """Make a statement's opening agree with its count. The writer is told only which points come from one commenter,
+    so for the rest it guesses from the claims' wording, and sometimes writes "A commenter said" over 14 comments."""
+    if comments < 1.5:
+        return text
+    return _SINGLE.sub(lambda m: "Commenters'" if m.group(1) else "Commenters", text, count=1)
+
+
 def comments_behind(statement: Statement, by_id: dict[str, Argument]) -> int:
     """Distinct comments behind a statement: the union over the points and whole arguments it cites."""
     return len(comment_ids_behind(statement, by_id))
@@ -302,7 +313,7 @@ def render(title: str, facts: list[tuple[str, str]], overview: list[Section], bo
         behind = comment_ids_behind(statement, by_id)
         n = (weights or Weights()).of(behind)
         cited = ", ".join(label[i] + (f".{k + 1}" if k is not None else "") for i, k in statement.sources if i in label)
-        return f"- {statement.text} *({count(n, (weights or Weights()).is_estimate(behind))}; {cited})*"
+        return f"- {agree(statement.text, n)} *({count(n, (weights or Weights()).is_estimate(behind))}; {cited})*"
 
     def kept(sections: list[Section]) -> list[Section]:
         return [Section(s.heading, [st for st in s.statements if not st.problems]) for s in sections
