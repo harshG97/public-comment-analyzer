@@ -226,9 +226,11 @@ class MirrulationsStore:
             doc_type = (attrs.get("documentType") or "").strip()
             if doc_type not in ("Proposed Rule", "Rule"):
                 continue
-            content = path.with_name(path.stem + "_content.htm")
+            # the mirror names the Federal Register text _content.htm in older dockets and _content.html in newer ones
+            content = next((path.with_name(path.stem + "_content" + ext) for ext in (".htm", ".html")
+                            if path.with_name(path.stem + "_content" + ext).exists()), None)
             text = ""
-            if content.exists():
+            if content is not None:
                 text = clean_federal_register_html(content.read_text(encoding="utf-8", errors="replace"))
             document = RuleDocument(
                 document_id=path.stem,

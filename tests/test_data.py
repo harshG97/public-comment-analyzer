@@ -55,7 +55,7 @@ def store(tmp_path):
            "<html><body><pre>    Makers must test widgets. \nMakers must report results.</pre></body></html>")
     _write(text / "documents" / f"{DOCKET}-0020.json",
            json.dumps({"data": {"attributes": {"documentType": "Rule", "subtype": "Final Rule", "title": "Final"}}}))
-    _write(text / "documents" / f"{DOCKET}-0020_content.htm",
+    _write(text / "documents" / f"{DOCKET}-0020_content.html",  # newer dockets in the mirror use .html
            "<html><body><pre>Comments\n\n    One commenter asked for 90 days. We agree.</pre></body></html>")
     _write(text / "documents" / f"{DOCKET}-0005.json",
            json.dumps({"data": {"attributes": {"documentType": "Supporting & Related Material"}}}))
