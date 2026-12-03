@@ -1,9 +1,11 @@
 """Cluster the claims that run_eval.py produced into arguments, and show how well it worked.
 
-Five rounds. Dockets with more than 300 claims are first split into topics
+Up to six rounds. Dockets with more than 300 claims are first split into topics
 (list the topics, then assign every claim to one). Then, inside each topic or
 each small docket, the specific points are listed, every claim is assigned to
-a point, and the points are grouped into arguments.
+a point, and the points are grouped into arguments. For a docket that was
+split, a last round joins arguments that take the same position in different
+topics.
 
 Nothing is re-read: claims and judgments are loaded from data/runs/<list>/.
 Run scripts/run_eval.py on the same list first.
@@ -27,13 +29,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from pca.data.assemble import load_labelled_docket  # noqa: E402
 from pca.evaluation import judge  # noqa: E402
 from pca.evaluation.grouping import pair_agreement  # noqa: E402
+from pca.budgets import BUDGETS  # noqa: E402
 from pca.llm import HAIKU, LLM, MEASURED_CHARS_PER_TOKEN, SONNET  # noqa: E402
 from pca.schemas import Claim  # noqa: E402
 from pca.steps import cluster  # noqa: E402
 from pca.steps.verifier import rule_name  # noqa: E402
 from pca.store import Store  # noqa: E402
 
-BUDGETS = {"development": 10.0, "evaluation": 23.0}
 MODELS = {"sonnet": SONNET, "haiku": HAIKU}
 
 
@@ -49,17 +51,16 @@ def render(docket, arguments, claims_by_id) -> str:
     lines = [f"# {docket.title or docket.docket_id}", "",
              f"{len(claims_by_id)} claims from {len(docket.comments)} comments, grouped into {len(grouped)} arguments "
              f"made up of {sum(len(a.points) for a in grouped)} points. {len(singles)} claims fitted no point and are listed at the end.", ""]
-    for topic in dict.fromkeys(a.topic for a in grouped):
-        if topic:
-            lines += [f"## {topic}", ""]
-        for argument in sorted((a for a in grouped if a.topic == topic), key=lambda a: (-len(a.comment_ids), a.argument_id)):
+    for topic in [None]:
+        for argument in sorted(grouped, key=lambda a: -len(a.comment_ids)):
             who = ", ".join(f"{n} {group}" for group, n in sorted(argument.counts_by_group.items(), key=lambda item: -item[1]))
             lines += [f"### {argument.title}", "", argument.text, "",
                       f"*{argument.stance}; {len(argument.comment_ids)} comments ({who}); {len(argument.claim_ids)} claims; "
                       f"claim stances {argument.stance_counts}*", ""]
             for point in argument.points:
                 example = claims_by_id[point.claim_ids[0]]
-                lines.append(f"- **{point.title}** ({len(point.comment_ids)} comments). {point.text}")
+                where = f" [{point.topic}]" if point.topic else ""
+                lines.append(f"- **{point.title}** ({len(point.comment_ids)} comments){where}. {point.text}")
                 lines.append(f"  - e.g. \"{example.text}\" ({example.comment_id})")
             lines.append("")
     if singles:
@@ -138,13 +139,33 @@ async def main():
     points, unplaced = {}, {}
     for key, pile in piles.items():
         placed = cluster.collect_assignments(prepared[key], results, len(listed[key]))
-        points[key], unplaced[key] = cluster.build_points(pile, listed[key], placed)
+        points[key], unplaced[key] = cluster.build_points(pile, listed[key], placed, key[1])
 
     # ---- round 5: group the points into arguments ----
     merges = {key: cluster.merge_request(points[key], rules[key[0]]) for key in piles}
     results = await run((r for r in merges.values() if r), "round 5, group points into arguments")
     merged = {key: cluster.parse_merge(results.get(request.key) if request else None, len(points[key]))
               for key, request in merges.items()}
+
+    # ---- round 6: for dockets that were split, join arguments that take the same position in different topics ----
+    built = {}
+    for d in docket_ids:
+        commenter = {c.comment_id: (c.commenter_group or "other") for c in dockets[d].comments}
+        built[d] = []
+        for slot, (topic, pile) in enumerate(buckets[d].items(), start=1):
+            if pile:
+                key = (d, topic)
+                built[d] += cluster.build_arguments(d, topic, slot, pile, points[key], unplaced[key], merged[key], commenter)
+        built[d].sort(key=lambda a: a.unclustered)  # grouped arguments first, in a stable order, for numbering
+    split = [d for d in docket_ids if len([t for t in buckets[d] if buckets[d][t]]) > 1]
+    across = {d: cluster.across_request([a for a in built[d] if not a.unclustered], rules[d]) for d in split}
+    results = await run((r for r in across.values() if r), "round 6, join arguments across topics")
+    before = {d: sum(not a.unclustered for a in built[d]) for d in docket_ids}
+    for d in split:
+        numbered = [a for a in built[d] if not a.unclustered]
+        grouping = cluster.parse_merge(results.get(across[d].key) if across[d] else None, len(numbered))
+        commenter = {c.comment_id: (c.commenter_group or "other") for c in dockets[d].comments}
+        built[d] = cluster.combine_across(d, built[d], grouping, commenter)
 
     suffix = f"_{args.tag}" if args.tag else ""
     share = lambda kept, total: f"{100 * kept / total:5.1f}% of {total:<5}" if total else f"{'n/a':>15}"  # noqa: E731
@@ -153,12 +174,7 @@ async def main():
     keys = ["together", "kept_point", "kept_argument", "apart", "sep_point", "sep_argument"]
     totals = dict(claims=0, points=0, arguments=0, alone=0, **{k: 0 for k in keys})
     for d in docket_ids:
-        commenter = {c.comment_id: (c.commenter_group or "other") for c in dockets[d].comments}
-        arguments = []
-        for slot, (topic, pile) in enumerate(buckets[d].items(), start=1):
-            if pile:
-                key = (d, topic)
-                arguments += cluster.build_arguments(d, topic, slot, pile, points[key], unplaced[key], merged[key], commenter)
+        arguments = built[d]
         by_id = {c.claim_id: c for c in claims[d]}
         (base / d / f"arguments{suffix}.jsonl").write_text("".join(a.model_dump_json() + "\n" for a in arguments), encoding="utf-8")
         (base / d / f"arguments{suffix}.md").write_text(render(dockets[d], arguments, by_id), encoding="utf-8")
@@ -181,7 +197,8 @@ async def main():
         print(f"{d:26} {len(claims[d]):>6} {len([t for t in buckets[d] if t]):>6} {n_points:>6} {len(grouped):>5} {alone:>6} "
               f"{max((len(a.claim_ids) for a in grouped), default=0):>8} "
               f"| {share(row['kept_point'], row['together']):>19} {share(row['kept_argument'], row['together']):>15} "
-              f"| {share(row['sep_point'], row['apart']):>16} {share(row['sep_argument'], row['apart']):>15}")
+              f"| {share(row['sep_point'], row['apart']):>16} {share(row['sep_argument'], row['apart']):>15}"
+              + (f"   ({before[d]} arguments before joining across topics)" if d in split else ""))
         for k, value in dict(claims=len(claims[d]), points=n_points, arguments=len(grouped), alone=alone, **row).items():
             totals[k] += value
     print(f"{'TOTAL':26} {totals['claims']:>6} {'':>6} {totals['points']:>6} {totals['arguments']:>5} {totals['alone']:>6} {'':>8} "

@@ -2,9 +2,9 @@ from pca.evaluation.grouping import pair_agreement
 from pca.evaluation.judge import Match
 from pca.llm import HAIKU, SONNET, Result
 from pca.schemas import Claim
-from pca.steps.cluster import (ASSIGN_CHUNK, Group, Merged, assign_requests, build_arguments, build_points,
-                               collect_assignments, induce_request, merge_request, parse_groups, parse_merge, sample,
-                               split_by_topic, topics_wanted)
+from pca.steps.cluster import (ASSIGN_CHUNK, Group, Merged, across_request, assign_requests, build_arguments, build_points,
+                               collect_assignments, combine_across, induce_request, merge_request, parse_groups, parse_merge,
+                               sample, split_by_topic, topics_wanted)
 
 
 def claim(n, text="The deadline is too short.", comment=None, stance="oppose", provisions=()):
@@ -117,3 +117,30 @@ def test_pair_agreement_counts_pairs_that_should_be_together_and_apart():
     assert good == {"together": 2, "together_kept": 2, "apart": 4, "apart_kept": 3}  # (b, d) share an argument
     lumped = pair_agreement(matches, {k: "A1" for k in "abcd"})
     assert lumped["together_kept"] == 2 and lumped["apart_kept"] == 0
+
+
+def test_arguments_taking_the_same_position_in_different_topics_are_joined():
+    def pile(topic, slot, comments, stance="oppose"):
+        claims = [claim(100 * slot + n, f"Reason {topic} {n}.", comment=c, stance=stance) for n, c in enumerate(comments)]
+        groups = [Group(f"{topic} reason", f"A reason about {topic}.")]
+        points, unplaced = build_points(claims, groups, {c.claim_id: 1 for c in claims[:-1]}, topic)
+        return build_arguments("X-1", topic, slot, claims, points, unplaced, [Merged("Oppose the rule", "The rule should be withdrawn.", [1])])
+
+    habitat = pile("Habitat", 1, ["k1", "k2", "k3", "k9"])       # the last claim of each pile fits no point
+    disease = pile("Disease", 2, ["k2", "k4", "k8"])
+    support = pile("General", 3, ["k5", "k6", "k7"], stance="support")
+    arguments = sorted(habitat + disease + support, key=lambda a: a.unclustered)
+    numbered = [a for a in arguments if not a.unclustered]
+    assert [a.topic for a in numbered] == ["Habitat", "Disease", "General"] and numbered[0].points[0].topic == "Habitat"
+    request = across_request(numbered, "Widget safety (X)")
+    assert request.purpose == "cluster_merge" and "[1] Oppose the rule: The rule should be withdrawn. (3 comments)" in request.user
+    merged = [Merged("Oppose the rule", "The rule should be withdrawn.", [1, 2]), Merged("", "", [3])]
+    final = combine_across("X-1", arguments, merged, {"k1": "industry"})
+    joined, alone = final[0], final[1]
+    assert [a.argument_id for a in final[:2]] == ["X-1::arg::1", "X-1::arg::2"]
+    assert joined.comment_ids == ["k1", "k2", "k3", "k4"] and joined.topic == ""       # k2 commented in both topics: counted once
+    assert [p.topic for p in joined.points] == ["Habitat", "Disease"] and joined.counts_by_group == {"industry": 1, "other": 3}
+    assert joined.stance == "oppose" and len(joined.claim_ids) == 5
+    assert alone.topic == "General" and alone.title == "Oppose the rule" and alone.stance == "support"  # stance from its claims
+    assert sum(a.unclustered for a in final) == 3 and final[-1].argument_id == "X-1::arg::5"
+    assert sorted(c for a in final for c in a.claim_ids) == sorted(c for a in arguments for c in a.claim_ids)

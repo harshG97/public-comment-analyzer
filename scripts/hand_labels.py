@@ -204,7 +204,8 @@ def variants(base: Path, docket_ids, cache: str, discussed: set[int]):
                                                  verifier.rule_name(docket), prompt, defaults)
                 pairs.append((request, [claim]))
             prepared[(model_name, prompt_name)] = pairs
-    llm = LLM(Store(cache), bucket="development", budget_usd=10.0)
+    from pca.budgets import BUDGETS
+    llm = LLM(Store(cache), bucket="development", budget_usd=BUDGETS["development"])
     everything = [request for pairs in prepared.values() for request, _ in pairs]
     print(f"{len(everything)} calls on {len(rows)} labelled claims, projected ${llm.projected_cost(everything, batch=False):.2f} (live)")
     results = asyncio.run(llm.call_many(everything))

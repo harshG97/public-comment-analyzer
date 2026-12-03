@@ -1,0 +1,279 @@
+"""Writer: turn a docket's arguments into a readable summary whose every statement can be traced.
+
+The model writes statements and says which arguments or points each rests on.
+It never writes a count: software adds the number of comments behind each
+statement from what it cites, and builds the facts block and the appendix.
+A statement about one point cites that point, so its count is the point's and
+not the whole argument's. The only quantity the writer is told is whether an
+argument or point came from a single commenter, with a tag saying which, so it
+can write "a commenter" and fold one commenter's related points into a single
+statement instead of a line each.
+
+Two kinds of call. "sections" covers one pile of arguments (a topic, or a
+whole small docket) and returns headed sections of statements. "overview"
+sees the most widely made arguments in the docket and returns a few opening
+statements. Both use the same prompt and the same statement format.
+
+Everything here is pure: build requests, read results, render. The checks on
+what the model wrote are in report_check.py.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+from pca.llm import SONNET, Request, Result
+from pca.prompts import load_prompt
+from pca.schemas import Argument
+
+SECTION_ARGUMENTS = 60   # most arguments shown in one sections call; the rest appear only in the appendix
+OVERVIEW_ARGUMENTS = 15  # the overview sees this many of the most widely made arguments
+POINTS_SHOWN = 12        # points listed under an argument in the prompt, and so the most it can cite
+_SOURCE = re.compile(r"^\s*(\d+)(?:\.(\d+))?\s*$")
+
+_STATEMENT = {
+    "type": "object",
+    "properties": {"text": {"type": "string"}, "sources": {"type": "array", "items": {"type": "string"}}},
+    "required": ["text", "sources"], "additionalProperties": False,
+}
+SCHEMAS = {
+    "overview": {"type": "object", "properties": {"statements": {"type": "array", "items": _STATEMENT}},
+                 "required": ["statements"], "additionalProperties": False},
+    "sections": {"type": "object", "properties": {"sections": {"type": "array", "items": {
+        "type": "object",
+        "properties": {"heading": {"type": "string"}, "statements": {"type": "array", "items": _STATEMENT}},
+        "required": ["heading", "statements"], "additionalProperties": False}}},
+        "required": ["sections"], "additionalProperties": False},
+}
+_OVERVIEW = ("Return an overview: three to six statements that tell a reader what the comments as a whole said, "
+             "starting with the most widely made positions and including the main disagreement if there is one.")
+_SECTIONS = "Return the sections of the summary. Group related arguments under a short heading, and under each heading write the statements. "
+# Two styles of summary. Both get the same checks, counts and arguments file.
+#   selective  the writer must cover every argument made by more than one commenter and judges which single-commenter
+#              arguments the agency would have to answer. Shorter. The arguments file is the complete record.
+#   complete   the writer must cover every argument, with rules for how many statements each gets, and is shown which
+#              single-commenter points share a comment. About half as long again on the dev set.
+STYLES = {
+    "selective": {"prompt": "writer", "tags": False,
+                  "overview": _OVERVIEW, "sections": _SECTIONS + "Cover every argument that more than one commenter made."},
+    "complete": {"prompt": "writer_complete", "tags": True,
+                 "overview": _OVERVIEW,
+                 "sections": _SECTIONS + "Cover every argument, with the number of statements per argument that the rules give."},
+}
+
+
+@dataclass
+class Statement:
+    text: str
+    # What the statement cites: (argument_id, None) for a whole argument, (argument_id, k) for its k-th point, counting from 0.
+    sources: list[tuple[str, int | None]] = field(default_factory=list)
+    problems: list[str] = field(default_factory=list)   # filled by report_check; a statement with problems is not shown
+
+    @property
+    def argument_ids(self) -> list[str]:
+        return list(dict.fromkeys(argument_id for argument_id, _ in self.sources))
+
+
+@dataclass
+class Section:
+    heading: str
+    statements: list[Statement] = field(default_factory=list)
+
+
+def ranked(arguments: list[Argument]) -> list[Argument]:
+    """Arguments that grouped at least one point, most widely made first."""
+    return sorted((a for a in arguments if not a.unclustered), key=lambda a: (-len(a.comment_ids), a.argument_id))
+
+
+def commenter_tags(arguments: list[Argument]) -> dict[str, str]:
+    """comment_id -> a short tag (c1, c2, ...) for every comment that is the only source of some argument or point."""
+    tags: dict[str, str] = {}
+    for argument in arguments:
+        for comments in [argument.comment_ids, *(p.comment_ids for p in argument.points[:POINTS_SHOWN])]:
+            if len(comments) == 1:
+                tags.setdefault(comments[0], f"c{len(tags) + 1}")
+    return tags
+
+
+def describe(argument: Argument, number: int | None = None, only: set[int] | None = None,
+             tags: dict[str, str] | None = None) -> str:
+    """One argument as the writer and the report check see it.
+
+    No counts: kinds of commenter are named, not numbered. The one exception is the mark "one commenter",
+    with a tag when tags are given, so the writer can tell which single-commenter points share a comment.
+    number: the argument's number in a listing, so its points can be numbered 3.1, 3.2. only: show just these points.
+    """
+    def one(comments: list[str]) -> str:
+        if len(comments) != 1:
+            return ""
+        return f"one commenter, {tags[comments[0]]}" if tags and comments[0] in tags else "one commenter"
+
+    kinds = ", ".join(sorted(argument.counts_by_group, key=lambda k: -argument.counts_by_group[k])) or "not recorded"
+    single = one(argument.comment_ids)
+    lines = [f"{argument.title}: {argument.text}", f"   stance: {argument.stance}; made by: {kinds}" + (f"; {single}" if single else "")]
+    for k, point in enumerate(argument.points[:POINTS_SHOWN]):
+        if only is None or k in only:
+            label = f"[{number}.{k + 1}]" if number is not None else "-"
+            mark = f" ({one(point.comment_ids)})" if one(point.comment_ids) and not single else ""
+            lines.append(f"   {label} {point.title}: {point.text}{mark}")
+    return "\n".join(lines)
+
+
+def listing(arguments: list[Argument], with_tags: bool = False) -> str:
+    tags = commenter_tags(arguments) if with_tags else None
+    return "\n".join(f"[{number}] {describe(argument, number, tags=tags)}" for number, argument in enumerate(arguments, start=1))
+
+
+def build_request(arguments: list[Argument], kind: str, rule: str = "", topic: str = "",
+                  model: str = SONNET, style: str = "selective") -> tuple[Request, list[Argument]] | None:
+    """A writer call and the arguments it shows, in the order they are numbered. None when there is nothing to write about."""
+    settings = STYLES[style]
+    shown = ranked(arguments)[:OVERVIEW_ARGUMENTS if kind == "overview" else SECTION_ARGUMENTS]
+    if not shown:
+        return None
+    header = (f"RULE: {rule}\n" if rule else "") + (f"TOPIC: {topic}\n" if topic else "")
+    request = Request(
+        model=model,
+        system=load_prompt(settings["prompt"]),
+        user=f"{header}\n{settings[kind]}\n\nARGUMENTS\n{listing(shown, settings['tags'])}".strip(),
+        schema=SCHEMAS[kind],
+        purpose=f"writer_{kind}",
+        max_tokens=16000,
+        model_defaults=True,
+        expected_output_tokens=600 if kind == "overview" else 60 * len(shown) + 400,
+    )
+    return request, shown
+
+
+def _statements(items, shown: list[Argument]) -> list[Statement]:
+    statements = []
+    for item in items or []:
+        text = " ".join((item.get("text") or "").split())
+        sources: list[tuple[str, int | None]] = []
+        for raw in item.get("sources") or []:
+            match = _SOURCE.match(str(raw))
+            if not match:
+                continue
+            n, k = int(match.group(1)), match.group(2)
+            if not 1 <= n <= len(shown):
+                continue
+            argument = shown[n - 1]
+            if k is None:
+                source = (argument.argument_id, None)
+            elif 1 <= int(k) <= min(len(argument.points), POINTS_SHOWN):
+                source = (argument.argument_id, int(k) - 1)
+            else:
+                continue  # a point that was not shown
+            if source not in sources:
+                sources.append(source)
+        if text:
+            # sources that point at nothing are left out here; a statement left with none is caught by the report check
+            statements.append(Statement(text=text, sources=sources))
+    return statements
+
+
+def parse(result: Result | None, kind: str, shown: list[Argument]) -> list[Section]:
+    """What the writer returned, as sections. An overview comes back as one section with no heading. Empty if the call failed."""
+    if result is None or not result.ok:
+        return []
+    if kind == "overview":
+        statements = _statements(result.data.get("statements"), shown)
+        return [Section(heading="", statements=statements)] if statements else []
+    sections = []
+    for item in result.data.get("sections") or []:
+        statements = _statements(item.get("statements"), shown)
+        if statements:
+            sections.append(Section(heading=" ".join((item.get("heading") or "").split()), statements=statements))
+    return sections
+
+
+def comments_behind(statement: Statement, by_id: dict[str, Argument]) -> int:
+    """Distinct comments behind a statement: the union over the points and whole arguments it cites."""
+    comments: set[str] = set()
+    for argument_id, k in statement.sources:
+        argument = by_id.get(argument_id)
+        if argument is None:
+            continue
+        comments.update(argument.comment_ids if k is None else argument.points[k].comment_ids)
+    return len(comments)
+
+
+def cited_points(statement: Statement) -> dict[str, set[int] | None]:
+    """argument_id -> the points cited in it, or None when the whole argument is cited."""
+    cited: dict[str, set[int] | None] = {}
+    for argument_id, k in statement.sources:
+        if k is None:
+            cited[argument_id] = None
+        elif cited.get(argument_id, set()) is not None:
+            cited.setdefault(argument_id, set()).add(k)
+    return cited
+
+
+def _labels(arguments: list[Argument]) -> dict[str, str]:
+    return {a.argument_id: f"A{n}" for n, a in enumerate(ranked(arguments), start=1)}
+
+
+def render(title: str, facts: list[tuple[str, str]], overview: list[Section], body: list[tuple[str, list[Section]]],
+           arguments: list[Argument], appendix_name: str = "") -> str:
+    """The summary as markdown. Counts and labels are filled in here, never by the model.
+
+    facts: (label, value) rows computed by the caller. body: (topic, sections) pairs; topic is "" for a docket that
+    was not split. appendix_name: the file that lists every argument, linked from the header.
+    """
+    label = _labels(arguments)
+    by_id = {a.argument_id: a for a in arguments}
+
+    def line(statement: Statement) -> str:
+        n = comments_behind(statement, by_id)
+        cited = ", ".join(label[i] + (f".{k + 1}" if k is not None else "") for i, k in statement.sources if i in label)
+        return f"- {statement.text} *({n} comment{'s' if n != 1 else ''}; {cited})*"
+
+    def kept(sections: list[Section]) -> list[Section]:
+        return [Section(s.heading, [st for st in s.statements if not st.problems]) for s in sections
+                if any(not st.problems for st in s.statements)]
+
+    where = f" in [{appendix_name}]({appendix_name})" if appendix_name else " in the appendix"
+    out = [f"# Summary of public comments: {title}", "",
+           "Generated by software. After each statement come the number of comments behind it and its sources. The number is "
+           "how many comments made at least one of the cited arguments (A1) or points (A1.2), counted from the data. "
+           f"Every argument, with its points and a quote from a comment, is listed{where}.", "",
+           "| | |", "|---|---|"] + [f"| {name} | {value} |" for name, value in facts] + [""]
+    if kept(overview):
+        out += ["## At a glance", ""] + [line(st) for s in kept(overview) for st in s.statements] + [""]
+    for topic, sections in body:
+        sections = kept(sections)
+        if not sections:
+            continue
+        if topic:
+            out += [f"## {topic}", ""]
+        for section in sections:
+            out += [f"{'###' if topic else '##'} {section.heading or 'Other comments'}", ""] + [line(st) for st in section.statements] + [""]
+    removed = [st for _, sections in [("", overview), *body] for s in sections for st in s.statements if st.problems]
+    if removed:
+        out += ["## Statements removed by the check", "",
+                "The writer produced these, and they were taken out because they failed a check.", ""]
+        out += [f"- \"{st.text}\" Removed: {'; '.join(st.problems)}." for st in removed] + [""]
+    return "\n".join(out)
+
+
+def render_appendix(title: str, arguments: list[Argument], quote_of) -> str:
+    """Every argument with its points, counts and one verbatim quote. quote_of(argument) returns (quote, comment ID) or None."""
+    label = _labels(arguments)
+    out = [f"# Arguments in the public comments: {title}", "",
+           "Every argument found, most widely made first. Under each: who made it, the specific points made for it with the "
+           "number of comments behind each, and a quote taken word for word from a comment.", ""]
+    for argument in ranked(arguments):
+        kinds = ", ".join(f"{n} {kind}" for kind, n in sorted(argument.counts_by_group.items(), key=lambda item: -item[1]))
+        out += [f"## {label[argument.argument_id]}. {argument.title}", "",
+                f"*{argument.stance}; {len(argument.comment_ids)} comment{'s' if len(argument.comment_ids) != 1 else ''}: {kinds}*", "",
+                argument.text, ""]
+        out += [f"- **{label[argument.argument_id]}.{k + 1} {point.title}** ({len(point.comment_ids)}): {point.text}"
+                for k, point in enumerate(argument.points)]
+        quote = quote_of(argument)
+        if quote:
+            out += ["", f"> \"{quote[0]}\" ({quote[1]})"]
+        out.append("")
+    singles = [a for a in arguments if a.unclustered]
+    if singles:
+        out += ["## Claims that fitted no argument", ""] + [f"- {a.text}" for a in singles] + [""]
+    return "\n".join(out)

@@ -35,14 +35,13 @@ from pca.evaluation import judge  # noqa: E402
 from pca.evaluation.reference import scored  # noqa: E402
 from pca.evaluation.sizes import GROUPS, group_of  # noqa: E402
 from pca.evaluation.sizes import label as size_label  # noqa: E402
+from pca.budgets import BUDGETS  # noqa: E402
 from pca.llm import HAIKU, LLM, SONNET  # noqa: E402
 from pca.schemas import ReferenceClaim  # noqa: E402
 from pca.steps import reader  # noqa: E402
 from pca.steps.merge import merge_claims  # noqa: E402
 from pca.store import Store  # noqa: E402
 
-# The evaluation was planned at $10. It grew when large dockets were added (see select_eval_mixed.py).
-BUDGETS = {"development": 10.0, "evaluation": 20.0}
 SONNET_B = "sonnet-provision"  # the second Sonnet reader's name in claim IDs
 SINGLE = "single sonnet full"  # the baseline that runs by default: one call, same text as the readers
 CORE = [SINGLE, "haiku reader", "sonnet reader", "both readers"]

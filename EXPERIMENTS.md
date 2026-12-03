@@ -28,7 +28,12 @@ All runs are from 2 December 2026. "Dev set" is the five small dockets in `dev_s
 | 14 | How faithful are the claims? | About 1 in 20 misreports, for both methods | Recall result stands. No repair loop |
 | 15 | Clustering, first design | Splits one position across many arguments | Ask for coarser arguments |
 | 16 | Clustering, coarser arguments | A fifth of claims fit nothing | Points first, then arguments |
-| 17 | Clustering, points then arguments | Running | |
+| 17 | Clustering, points then arguments | Every claim placed. Kept together 89%, kept apart 96% | Adopted |
+| 18 | Report writer and check, first version | Reads well, but counts came from whole arguments and overstated | Let statements cite points |
+| 19 | Report writer, statements cite points | 170 statements, 4 removed by the checks, counts match what is cited | Adopted |
+| 20 | Clustering on two 140-comment dockets (topic split) | Every claim placed, but one position repeated in each topic | Join arguments across topics |
+| 21 | Joining arguments across topics | One position is one argument again. On a one-sided docket that argument is huge | Adopted; the detail lives at the point level |
+| 22 | Shortening the report by combining statements | Two attempts made it longer, and a new check deleted good statements | Stop tuning. Keep the complete version; "At a glance" is the short read |
 
 ## Entries
 
@@ -144,7 +149,59 @@ All runs are from 2 December 2026. "Dev set" is the five small dockets in `dev_s
 
 ### 17. Clustering, points then arguments
 
-- Running.
+- **Run.** Sonnet lists the specific points in a pile of claims, Sonnet assigns each claim to a point, then Sonnet groups the points into arguments by position. Topics only above 300 claims, so none of the dev dockets was split.
+- **Result.** 721 claims became 288 points in 139 arguments. No claim was left unplaced.
+
+| Level | Kept together (229 pairs) | Kept apart (6,831 pairs) |
+|---|---|---|
+| Points | 60.3% | 99.5% |
+| Arguments | 88.6% | 96.3% |
+
+- **Reading the output.** In the FAA docket, 62 of 86 claims sit under one argument, "support adopting the rule", with 24 points beneath it ordered by how many comments make them. That reads well. It also explains the one weak number: in that docket only 38% of should-be-apart pairs are apart at the argument level, because the agency answers several of those supporting points separately. They stay separate at the point level.
+- **Decision.** Adopted. An argument is a position; the points under it carry the detail.
+- **Cost.** $0.88 live for 721 claims, of which $0.30 is Sonnet assigning claims to points. That is about $1.20 per 1,000 claims live, or half that in batch. Haiku would cut the assignment cost to almost nothing but placed claims loosely in entry 16.
+- **Not yet tested.** A docket large enough to be split into topics.
+
+### 18. Report writer and check, first version
+
+- **Run.** Sonnet writes an overview and sections from each dev docket's arguments, citing argument numbers. Code adds counts. A code check and a clean-context model check remove unsupported statements.
+- **Result.** 142 statements, 2 removed. The writing was plain and specific. But a statement about one point showed the count of the whole argument: "the authorization process has lost its value (16 comments)" when 3 comments made that point. Also 19 statements said "Commenters" with one comment behind them, and "some asked" slipped past the quantity check.
+- **Decision.** Statements cite points as well as arguments, and the count comes from exactly what is cited. The writer is told when a source is a single commenter. The quantity check also catches "some asked". Cost $0.43.
+
+### 19. Report writer, statements cite points
+
+- **Result.** 170 statements kept, 143 of them citing points. 4 removed: 1 by the code check, 3 by the model check. Of 66 statements with one comment behind them, 65 say "A commenter". Summaries run 1,000 to 1,500 words per docket.
+- **Known gap.** A reader's misreading of one sentence (item 16 of the hand labels) passes through clustering into the report. The report check cannot see it, because the statement matches its argument. The screen-and-confirm verifier is meant to catch such claims before clustering and is not wired in yet.
+- **Decision.** Adopted. Cost $0.48.
+
+### 20. Clustering on larger dockets
+
+- **Question.** Does the topic split work? No dev docket was large enough to trigger it.
+- **Run.** The two 140-comment dockets (`scale_small.txt`): 686 and 1,016 claims, split into 5 and 9 topics.
+- **Result.** Claims left unplaced: 0 and 5. On the first docket the grouping matched the agency well (kept together 32 of 34, kept apart 97%). On the second, kept together was only 58 of 131, and 39 of those pairs sat in different topics. Nearly every commenter there opposed the rule, and each topic produced its own "oppose delisting" argument, one per kind of reason, so the same position appeared five times with its supporters split (118, 48, 39, 35 and 30 comments).
+- **Decision.** Topics stay as a way to keep each listing call small, but they are no longer a level above arguments. A sixth round joins arguments that take the same position in different topics, and each point records the topic it came from. Cost $0.75 in batch.
+
+### 21. Joining arguments across topics
+
+- **Run.** A sixth round on the same two dockets: one call per docket groups the per-topic arguments that take the same position. Rounds one to five were cached.
+- **Result.**
+
+| Docket | Arguments before, after | Kept together, by argument | Kept apart, by argument | Kept apart, by point |
+|---|---|---|---|---|
+| APHIS-2020-0101 | 63, 43 | 34 of 34 | 95.6% | 100% |
+| FWS-R1-ES-2007-0024 | 59, 37 | 76 of 131 (was 58) | 69.5% (was 95.3%) | 99.8% |
+
+- **Reading it.** In the hawk docket "Oppose delisting" is now one argument: 131 comments, 604 claims, 165 points from 8 topics. That is the true count for the position. It also means most pairs the agency answered separately now share an argument, because the agency answered the reasons one by one and nearly everyone took the same position. No single level matches the agency's grouping on such a docket: points are finer than it, arguments coarser.
+- **Decision.** Keep the join. An argument is a position and its count must be right. The content of a one-sided docket is in its points, grouped by topic, and the report has to be written from that level for large dockets (not built yet).
+
+### 22. Shortening the report
+
+- **Question.** Can the sections be shortened by folding one commenter's points into one statement, instead of dropping single-commenter points?
+- **Run 1.** The writer was given a tag on single-commenter points and told to combine. A code check removed statements whose "a commenter" or "commenters" did not match the comments behind them.
+- **Result 1.** Longer, not shorter: 8,603 words against about 6,400. The writer combined in the opening section but not below it. The new check removed 25 accurate statements in one docket for saying "Commenters" with one comment behind them, leaving 18 of its 41 arguments unmentioned.
+- **Run 2.** The check now rewords "Commenters said" to "A commenter said" instead of removing. The writer got explicit rules for how many statements each argument should get.
+- **Result 2.** Longer again: 9,710 words, 274 statements. But complete and clean: 138 of 139 arguments cited, 4 statements removed, no singular or plural mismatches left.
+- **Decision.** Stop tuning. Length follows the number of points, and the writer lists them faithfully. Keep the complete version, with "At a glance" as the short read and the arguments in a separate file. Cost of the two runs: about $0.95.
 
 ## Choices made without an experiment
 
@@ -156,6 +213,10 @@ All runs are from 2 December 2026. "Dev set" is the five small dockets in `dev_s
 | Evaluation set rebuilt across sizes after the dev results | Small dockets are where the methods tie | The size groups were chosen after seeing dev data, though the dockets in them were drawn at random and not used before |
 | Reference points that bundle several requests are scored as one | Not noticed until the hand labels | Flatters recall slightly for every method. How common it is has not been counted |
 
+## Budget decision, 2 December
+
+With $29.05 spent and $35.95 left, the split was changed: $9 for the remaining build, $10 for four featured demo dockets, $12 for about four live runs, about $5 in reserve. The earlier plan had $32 for the demo (ten live runs). The evaluation cost $19.74 against a planned $10, and clustering costs more per run than assumed. Limits are in `pca/budgets.py`.
+
 ## Spend
 
-$28.17 of $65 after entry 16: development $8.44, evaluation $19.74.
+$32.08 of $65 after entry 22: development $12.35, evaluation $19.74.

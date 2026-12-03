@@ -41,13 +41,12 @@ from pca.data.assemble import load_labelled_docket  # noqa: E402
 from pca.evaluation import judge  # noqa: E402
 from pca.evaluation.sizes import GROUPS, group_of  # noqa: E402
 from pca.evaluation.sizes import label as size_label  # noqa: E402
+from pca.budgets import BUDGETS  # noqa: E402
 from pca.llm import HAIKU, LLM, OPUS, SONNET  # noqa: E402
 from pca.schemas import Claim  # noqa: E402
 from pca.steps import verifier  # noqa: E402
 from pca.store import Store  # noqa: E402
 
-# The evaluation stop was $20 for the reader stage. The Opus sample check adds a few dollars.
-BUDGETS = {"development": 10.0, "evaluation": 23.0}
 MODELS = {"sonnet": SONNET, "haiku": HAIKU, "opus": OPUS}
 SAMPLED = ["single sonnet full", "both readers"]  # the Sonnet reader's claims are a subset of both readers'
 READER_NAMES = {SONNET: "written by the Sonnet reader", HAIKU: "added by the Haiku reader"}

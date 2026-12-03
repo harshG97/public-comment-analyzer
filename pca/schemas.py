@@ -175,6 +175,7 @@ class Point(BaseModel):
     text: str
     claim_ids: list[str]
     comment_ids: list[str] = Field(default_factory=list)
+    topic: str = ""   # the topic pile it was found in, for dockets large enough to be split
 
 
 class Argument(BaseModel):
@@ -188,7 +189,7 @@ class Argument(BaseModel):
     claim_ids: list[str]
     title: str = ""
     points: list[Point] = Field(default_factory=list)           # the specific points made for it, most widely made first
-    topic: str = ""                        # the topic pile it was found in; "" when the docket was not split
+    topic: str = ""                        # its topic, when all its points come from one; "" otherwise
     comment_ids: list[str] = Field(default_factory=list)       # distinct comments that make it
     counts_by_group: dict[str, int] = Field(default_factory=dict)   # comments by commenter group
     stance_counts: dict[str, int] = Field(default_factory=dict)     # its claims' stances, as the readers saw them

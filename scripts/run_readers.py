@@ -19,12 +19,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from pca.data.assemble import load_labelled_docket  # noqa: E402
+from pca.budgets import BUDGETS  # noqa: E402
 from pca.llm import HAIKU, LLM, SONNET  # noqa: E402
 from pca.steps.merge import merge_claims  # noqa: E402
 from pca.steps.reader import build_requests, collect  # noqa: E402
 from pca.store import Store  # noqa: E402
 
-BUDGETS = {"development": 10.0, "evaluation": 10.0}
 
 
 def write_jsonl(path, claims):

@@ -16,7 +16,15 @@ A model is never asked to sort a long list in one go. Each round is either
 
 1. list topics, 2. assign every claim to a topic (large dockets only),
 3. list the points in each pile, 4. assign every claim to a point,
-5. group the points into arguments.
+5. group the points in each pile into arguments,
+6. group those arguments across piles (large dockets only).
+
+Round 6 exists because topics cut across positions. On a docket where nearly
+every commenter opposed the rule, each topic pile produced its own "oppose the
+rule" argument, one per kind of reason, and the same position appeared five
+times with its supporters split between them. So topics are only a way to keep
+each listing call small. The final arguments span topics, and each point
+remembers the topic it came from.
 
 Two simpler designs were tried on the dev set first. Listing fine-grained
 arguments directly kept claims apart well but split one position across many
@@ -219,13 +227,14 @@ def split_by_topic(claims: list[Claim], topics: list[Group], assignment: dict[st
 
 
 # ---- points with their claims, and grouping them into arguments ----
-def build_points(claims: list[Claim], groups: list[Group], assignment: dict[str, int]) -> tuple[list[Point], list[Claim]]:
+def build_points(claims: list[Claim], groups: list[Group], assignment: dict[str, int],
+                 topic: str = "") -> tuple[list[Point], list[Claim]]:
     """The points that at least one claim makes, most widely made first, and the claims that fitted none."""
     members: dict[int, list[Claim]] = {}
     for claim in ordered(claims):
         members.setdefault(assignment.get(claim.claim_id, 0), []).append(claim)
     points = [
-        Point(title=group.title, text=group.text, claim_ids=[c.claim_id for c in members[number]],
+        Point(title=group.title, text=group.text, topic=topic, claim_ids=[c.claim_id for c in members[number]],
               comment_ids=list(dict.fromkeys(c.comment_id for c in members[number])))
         for number, group in enumerate(groups, start=1) if members.get(number)
     ]
@@ -308,3 +317,44 @@ def build_arguments(docket_id: str, topic: str, slot: int, claims: list[Claim], 
     for claim in unplaced:
         built.append(make(len(built) + 1, "", claim.text, [], [claim], unclustered=True))
     return built
+
+
+# ---- grouping arguments across piles ----
+def across_request(arguments: list[Argument], rule: str = "", model: str = SONNET) -> Request | None:
+    """Ask which arguments from different piles take the same position. Uses the same prompt as grouping points."""
+    return merge_request([Point(title=a.title, text=a.text, claim_ids=a.claim_ids, comment_ids=a.comment_ids) for a in arguments],
+                         rule, model)
+
+
+def combine_across(docket_id: str, arguments: list[Argument], merged: list[Merged],
+                   commenter_groups: dict[str, str] | None = None) -> list[Argument]:
+    """Final arguments for a docket that was split into topics.
+
+    arguments: the per-pile arguments, in the order they were numbered for across_request, followed by any
+    unclustered ones. merged: the grouping of the numbered ones. Arguments in one group become a single
+    argument holding all their points, most widely made first.
+    """
+    commenter_groups = commenter_groups or {}
+    numbered = [a for a in arguments if not a.unclustered]
+    combined = []
+    for group in merged:
+        members = [numbered[n - 1] for n in group.members]
+        points = sorted((p for a in members for p in a.points), key=lambda p: -len(p.comment_ids))
+        comments = list(dict.fromkeys(c for a in members for c in a.comment_ids))
+        stances = Counter()
+        for a in members:
+            stances.update(a.stance_counts)
+        largest = max(members, key=lambda a: len(a.comment_ids))
+        topics = {a.topic for a in members}
+        title, text = (group.title, group.text) if group.title and len(members) > 1 else (largest.title, largest.text)
+        combined.append(Argument(
+            argument_id="", docket_id=docket_id, provision_id=largest.provision_id, title=title, text=text,
+            topic=topics.pop() if len(topics) == 1 else "",
+            stance=stances.most_common(1)[0][0] if stances else largest.stance,
+            points=points, claim_ids=[c for a in members for c in a.claim_ids], comment_ids=comments,
+            counts_by_group=dict(Counter(commenter_groups.get(c, "other") for c in comments)),
+            stance_counts=dict(stances),
+        ))
+    combined.sort(key=lambda a: -len(a.comment_ids))
+    final = combined + [a for a in arguments if a.unclustered]
+    return [a.model_copy(update={"argument_id": f"{docket_id}::arg::{n}"}) for n, a in enumerate(final, start=1)]

@@ -1,0 +1,183 @@
+"""Write the summary report for each docket from its arguments, and check it.
+
+Two rounds. The writer drafts an overview and the sections; then a check with
+a clean context compares every statement with the arguments it cites. Code
+adds all counts and removes statements that fail either check.
+
+Needs arguments.jsonl in data/runs/<list>/<docket>/ (scripts/run_cluster.py).
+
+Usage, from the project root (needs ANTHROPIC_API_KEY):
+
+    python scripts/run_report.py --dockets configs/dockets/dev_small.txt --mode live
+    python scripts/run_report.py --dockets configs/dockets/dev_small.txt --mode live --style complete
+
+Two styles. "selective" (the default) covers every argument made by more than one commenter and the single-commenter
+ones the writer judges the agency would have to answer. "complete" covers every argument and is about half as long again.
+
+Writes report_<style>.md (the summary), report_<style>.json (its statements, for comparing runs) and
+report_arguments.md (every argument, with points and quotes) in each docket folder. Add --dry-run to see the
+projected cost of the first round.
+"""
+import argparse
+import asyncio
+import json
+import sys
+from collections import Counter
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from pca.budgets import BUDGETS  # noqa: E402
+from pca.data.assemble import load_labelled_docket  # noqa: E402
+from pca.llm import LLM  # noqa: E402
+from pca.schemas import Argument, Claim  # noqa: E402
+from pca.steps import report_check, writer  # noqa: E402
+from pca.steps.verifier import rule_name  # noqa: E402
+from pca.store import Store  # noqa: E402
+
+
+def read_jsonl(path):
+    with open(path, encoding="utf-8") as handle:
+        return [json.loads(line) for line in handle if line.strip()]
+
+
+def facts_for(docket, claims, arguments) -> list[tuple[str, str]]:
+    """The facts block, computed from the data."""
+    grouped = [a for a in arguments if not a.unclustered]
+    with_claims = {c.comment_id for c in claims}
+    cut = sum(c.truncated for c in docket.comments)
+    by_comment: dict[str, Counter] = {}
+    for claim in claims:
+        by_comment.setdefault(claim.comment_id, Counter())[claim.stance] += 1
+    leaning = Counter(votes.most_common(1)[0][0] for votes in by_comment.values())
+    kinds = Counter((c.commenter_group or "other") for c in docket.comments if c.comment_id in with_claims)
+    return [
+        ("Comments in the docket", str(len(docket.comments) + len(docket.unreadable_comments))),
+        ("Comments with at least one claim", str(len(with_claims))),
+        ("Comments that could not be read", str(len(docket.unreadable_comments))),
+        ("Long comments read only in part", str(cut)),
+        ("Claims extracted", str(len(claims))),
+        ("Arguments, and points made for them", f"{len(grouped)} arguments, {sum(len(a.points) for a in grouped)} points"),
+        ("Comments by main stance", ", ".join(f"{n} {stance}" for stance, n in leaning.most_common())),
+        ("Comments by kind of commenter", ", ".join(f"{n} {kind}" for kind, n in kinds.most_common())),
+    ]
+
+
+async def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--dockets", required=True, help="file with one docket ID per line")
+    parser.add_argument("--config", default="both readers", help="which configuration's claims the arguments were built from")
+    parser.add_argument("--tag", default="", help="suffix of the arguments file to read, and of the report written")
+    parser.add_argument("--style", choices=sorted(writer.STYLES), default="selective", help="how much the summary covers")
+    parser.add_argument("--mode", choices=["live", "batch"], default="batch")
+    parser.add_argument("--bucket", choices=sorted(BUDGETS), default="development")
+    parser.add_argument("--runs", default="data/runs")
+    parser.add_argument("--cache", default=".cache/pca.db")
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+    batch = args.mode == "batch"
+    suffix = f"_{args.tag}" if args.tag else ""
+
+    docket_ids = Path(args.dockets).read_text().split()
+    base = Path(args.runs) / Path(args.dockets).stem
+    llm = LLM(Store(args.cache), bucket=args.bucket, budget_usd=BUDGETS[args.bucket])
+    dockets, claims, arguments = {}, {}, {}
+    for d in docket_ids:
+        path = base / d / f"arguments{suffix}.jsonl"
+        if not path.exists():
+            raise SystemExit(f"{path} is missing. Run scripts/run_cluster.py on this list first.")
+        dockets[d] = load_labelled_docket(d)
+        arguments[d] = [Argument(**row) for row in read_jsonl(path)]
+        claims[d] = [Claim(**row) for row in read_jsonl(base / d / f"{args.config.replace(' ', '_')}.jsonl")]
+
+    async def run(requests, label):
+        requests = list(requests)
+        if requests:
+            print(f"{label}: {len(requests)} calls, projected ${llm.projected_cost(requests, batch=batch):.2f} ({args.mode})")
+        return await (llm.run_batch(requests) if batch else llm.call_many(requests)) if requests else {}
+
+    # ---- round 1: the writer ----
+    calls = {}  # (docket, kind, topic) -> (request, arguments shown)
+    for d in docket_ids:
+        rule = rule_name(dockets[d])
+        calls[(d, "overview", "")] = writer.build_request(arguments[d], "overview", rule, style=args.style)
+        for topic in dict.fromkeys(a.topic for a in writer.ranked(arguments[d])):
+            pile = [a for a in arguments[d] if a.topic == topic]
+            calls[(d, "sections", topic)] = writer.build_request(pile, "sections", rule, topic, style=args.style)
+    calls = {key: value for key, value in calls.items() if value}
+    print(f"bucket '{args.bucket}' has ${llm.remaining():.2f} left")
+    if args.dry_run:
+        print(f"round 1 would be {len(calls)} calls, projected "
+              f"${llm.projected_cost([request for request, _ in calls.values()], batch=batch):.2f} ({args.mode})")
+        return
+    results = await run((request for request, _ in calls.values()), "round 1, write")
+    drafted = {key: writer.parse(results.get(request.key), key[1], shown) for key, (request, shown) in calls.items()}
+
+    # ---- round 2: the check ----
+    by_id = {d: {a.argument_id: a for a in arguments[d]} for d in docket_ids}
+    checks, reworded = {}, Counter()
+    for key, sections in drafted.items():
+        reworded[key[0]] += report_check.apply_code_check(sections, by_id[key[0]])
+        checks[key] = report_check.build_requests(sections, by_id[key[0]], rule_name(dockets[key[0]]))
+    results = await run((request for prepared in checks.values() for request, _ in prepared), "round 2, check")
+    unchecked = {key: report_check.apply_model_check(prepared, results) for key, prepared in checks.items()}
+
+    print(f"\n{'docket':26} {'args':>5} {'written':>8} {'kept':>5} {'by code':>8} {'by model':>9} {'unchecked':>10} "
+          f"{'2+ comment arguments cited':>27} {'all arguments cited':>20} {'words':>6}   style: {args.style}")
+    totals = Counter()
+    words = {}
+    for d in docket_ids:
+        overview = drafted.get((d, "overview", ""), [])
+        body = [(key[2], sections) for key, sections in drafted.items() if key[0] == d and key[1] == "sections"]
+        every = report_check.all_statements(overview) + [st for _, sections in body for st in report_check.all_statements(sections)]
+        by_code = sum(1 for st in every if any(not p.startswith("not supported") for p in st.problems))
+        by_model = sum(1 for st in every if st.problems and all(p.startswith("not supported") for p in st.problems))
+        kept = [st for st in every if not st.problems]
+        cited = {i for st in kept for i in st.argument_ids}  # an argument counts as covered when it or one of its points is cited
+        wide = [a for a in arguments[d] if not a.unclustered and len(a.comment_ids) > 1]
+        covered = sum(a.argument_id in cited for a in wide)
+        missing = sum(unchecked[key] for key in unchecked if key[0] == d)
+        claims_by_id = {c.claim_id: c for c in claims[d]}
+
+        def quote_of(argument, docket=dockets[d], claims_by_id=claims_by_id):
+            source = argument.points[0].claim_ids[0] if argument.points else argument.claim_ids[0]
+            claim = claims_by_id.get(source)
+            if claim is None:
+                return None
+            text = " ".join(docket.comment(claim.comment_id).quote(claim.sentence_ids).split())
+            return (text[:500] + ("..." if len(text) > 500 else ""), claim.comment_id)
+
+        title = dockets[d].title or d
+        report = writer.render(title, facts_for(dockets[d], claims[d], arguments[d]), overview, body, arguments[d],
+                               f"report_arguments{suffix}.md")
+        (base / d / f"report_{args.style}{suffix}.md").write_text(report, encoding="utf-8")
+        (base / d / f"report_arguments{suffix}.md").write_text(writer.render_appendix(title, arguments[d], quote_of), encoding="utf-8")
+        (base / d / f"report_{args.style}{suffix}.json").write_text(json.dumps([
+            {"where": key[1] if key[1] == "overview" else (section.heading or key[2]), "text": st.text,
+             "sources": [[argument_id, k] for argument_id, k in st.sources], "comments": writer.comments_behind(st, by_id[d]),
+             "problems": st.problems}
+            for key, sections in drafted.items() if key[0] == d for section in sections for st in section.statements], indent=1),
+            encoding="utf-8")
+        words[d] = len(report.split())
+        everything = writer.ranked(arguments[d])
+        covered_all = sum(a.argument_id in cited for a in everything)
+        print(f"{d:26} {len(everything):>5} {len(every):>8} {len(kept):>5} {by_code:>8} {by_model:>9} {missing:>10} "
+              f"{f'{covered} of {len(wide)}':>27} {f'{covered_all} of {len(everything)}':>20} {words[d]:>6}")
+        totals.update(written=len(every), kept=len(kept), by_code=by_code, by_model=by_model, covered=covered, wide=len(wide),
+                      covered_all=covered_all, everything=len(everything), words=words[d])
+    print(f"{'TOTAL':26} {'':>5} {totals['written']:>8} {totals['kept']:>5} {totals['by_code']:>8} {totals['by_model']:>9} {'':>10} "
+          f"{str(totals['covered']) + ' of ' + str(totals['wide']):>27} "
+          f"{str(totals['covered_all']) + ' of ' + str(totals['everything']):>20} {totals['words']:>6}")
+    print("\n'by code': statements removed for citing nothing, stating a quantity of commenters, or a number not in their sources.")
+    print(f"{sum(reworded.values())} statements that began 'Commenters ...' with one comment behind them were reworded to 'A commenter ...'.")
+    print("'by model': statements the clean-context check found unsupported by the arguments they cite.")
+    print(f"wrote report_{args.style}{suffix}.md, report_{args.style}{suffix}.json and report_arguments{suffix}.md "
+          f"in each docket folder under {base}/")
+    print("\nspend so far:")
+    for line in llm.store.summary():
+        if line["purpose"].startswith(("writer", "report")):
+            print(f"  {line['bucket']:12} {line['purpose']:18} {line['model']:18} {line['mode']:8} calls={line['calls']:<5} ${line['cost_usd']:.4f}")
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

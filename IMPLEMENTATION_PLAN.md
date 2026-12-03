@@ -14,7 +14,7 @@
 - Live runs are served from Mirrulations. The Regulations.gov API is a fallback only.
 - Claude only: Haiku 5.5 and Sonnet 5.5. No Opus judge. Opus was tried once as a single-call baseline and dropped.
 - 30 hand labels as a sanity check on the judge and the verifier.
-- Total Anthropic API budget is $65. $27.36 was spent by 2 December, $19.74 of it on the evaluation (section 9).
+- Total Anthropic API budget is $65. $29.05 was spent by 2 December, $19.74 of it on the evaluation. The remaining $35.95 was re-split that day (section 9); the limits live in `pca/budgets.py`.
 - Opus 5.5 is used for one thing: checking a sample of claims for faithfulness, because it is the verifier that agrees best with hand labels.
 
 ## 1. Data checks (run 2 December 2026)
@@ -50,8 +50,9 @@ pca/
   prompts.py       loads prompts/<name>.md                                                   [built]
   data/            mirrulations.py (reading order for long comments), docket_labels.py, assemble.py [built]; regs_api.py (fallback)
   baselines.py     single-call baseline, capped and same-text versions                       [built]
-  steps/           reader.py, merge.py, verifier.py [built]; form_letters.py, provisions.py, linker.py, cluster.py,
-                   coverage.py, disagreement.py, writer.py, report_check.py
+  steps/           reader.py, merge.py, verifier.py, cluster.py, writer.py, report_check.py [built];
+                   form_letters.py, provisions.py, linker.py, coverage.py, disagreement.py
+  budgets.py       spending limit per bucket, read by every script                           [built]
   graph.py         LangGraph assembly, live and batch modes
   evaluation/      (inside the pca package)
     reference.py   builds Reference A from final rule text                                   [built]
@@ -67,8 +68,8 @@ prompts/           one file per prompt, versioned (reference_extractor, reader, 
                    match_judge, verifier, verifier_gist so far)
 scripts/           inspect_docket.py, build_candidates.py, check_mirrulations.py, download_labels.py,
                    select_dockets.py, select_eval_mixed.py, check_anthropic.py, build_reference.py,
-                   run_readers.py, run_eval.py, run_verify.py, hand_labels.py [all built]
-tests/             69 tests passing, using fake clients for every model call
+                   run_readers.py, run_eval.py, run_verify.py, hand_labels.py, run_cluster.py, run_report.py [all built]
+tests/             82 tests passing, using fake clients for every model call
 ```
 
 Rule: every step is a plain async function that runs without LangGraph. The graph only wires them. The baseline and the tests call the functions directly.
@@ -117,7 +118,7 @@ ingest -> group_form_letters -> get_provisions -> readers (parallel, 2 models)
 | Readers | One call per comment. A comment longer than 32,000 characters is split at sentence boundaries into parts, one call per part. Sentence numbers run through the whole comment, and a part may only cite the sentences it was shown. Input: instructions and provision list (cached), then numbered sentences inside a block marked as untrusted data. Output: claims with sentence IDs, stance, provision IDs, commenter type. Both readers use the same prompt | Haiku and Sonnet, independently, at low effort | Schema validation, one retry, then mark the comment failed. A long comment keeps the claims from the parts that succeeded and is listed as partial |
 | Linker | Only when a rule has more than about 100 provisions: embedding shortlist, then confirm | Haiku | Assign `general` |
 | Merge readers | Every Sonnet claim, plus each Haiku claim that cites a different set of sentences. Only exact-evidence duplicates are removed; near-duplicates are left for clustering. Claims whose sentences mostly overlap are linked, which gives the shared, Sonnet-only and Haiku-only counts and the stance conflicts | none | n/a |
-| Cluster claims | Per provision: embedding clusters, then an LLM pass to merge, split and name each argument | Sonnet | Keep embedding clusters, flag as unreviewed |
+| Cluster claims | Five rounds, each either "list what is here" or "which one does this belong to". Dockets over 300 claims: list topics, assign every claim to a topic. Then per pile: list the specific points, assign every claim to a point, group the points into arguments by position. Code guarantees every claim is in one point and every point in one argument; an argument's stance is its claims' majority. No embeddings, and provisions are not used (most claims are tied to none). Built as `pca/steps/cluster.py` and `scripts/run_cluster.py`. On the dev set: no claim unplaced, 89% of claim pairs matched to the same agency point share an argument, 96% of pairs matched to different points do not (EXPERIMENTS.md, entries 15 to 17) | Sonnet lists, assigns claims to points and groups; Haiku assigns claims to topics | A failed listing leaves the pile's claims ungrouped and marked; a failed grouping leaves each point as its own argument |
 | Verify | Fresh context. Sees the rule's title, the claims from one comment (up to 20 per call), their cited sentences and one neighbour on each side. Never sees reader reasoning or the provisions. Four labels: supported, citation, overstated, unsupported, plus its own reading of the stance. Unsupported claims are dropped and logged; overstated ones are kept and marked. No repair loop: unsupported claims are under 1% (RESULTS.md, section 5). Built as `pca/steps/verifier.py` and `scripts/run_verify.py` | Planned: a cheap model screens every claim and Opus checks the ones it flags. Opus matched hand labels on 17 of 20 claims, Sonnet and Haiku on 12 or 13 | Claim is kept but marked unverified |
 | Coverage audit | An agent with tools: `search_comments`, `get_comment`, `list_arguments`, `list_uncovered_sentences`, `propose_claim`. It decides where to look. Hard caps on tool calls and tokens per docket. New claims go through Verify | Sonnet | Stop at the cap and report what was audited |
 | Flag disagreements | Code compares the two readers per comment: stance conflicts, claims found by one reader only, provision mismatches. Produces a score and a review list | none | n/a |
@@ -240,8 +241,8 @@ Done on 2 December with `scripts/hand_labels.py`, which writes the sheets with t
 
 The main deliverable, and where most of the budget goes.
 
-- **Featured dockets:** 5 or 6 pre-run dockets of up to 200 comments each, run through the Batch API. Candidates: the CMS prior authorization proposed rule (CMS-0057-P), one FAA airworthiness directive, one FWS species listing, one high-volume docket with form-letter campaigns. Results load instantly, and the recorded event stream can be replayed.
-- **Live runs:** fetch from Mirrulations, group form letters, sample up to 100 unique comments (about $2 per run), run the graph in `live` mode, stream events to the page. The budget covers about ten.
+- **Featured dockets:** four pre-run dockets of up to 200 comments each, run through the Batch API. Candidates: the CMS prior authorization proposed rule (CMS-0057-P), one FAA airworthiness directive, one FWS species listing, one high-volume docket with form-letter campaigns. Results load instantly, and the recorded event stream can be replayed.
+- **Live runs:** fetch from Mirrulations, group form letters, sample up to 100 unique comments (about $3 per run, of which clustering is about $1), run the graph in `live` mode, stream events to the page. The budget covers about four.
 - **Views:** provisions ranked by attention, arguments with quotes highlighted in the original comment, campaigns, the review list, group balance, failures and unreadable items, cost and time.
 - **Evaluation page:** the results table and the injection test, with the limits stated.
 - **Guardrails:** access code, one live run at a time, per-run budget cap, results cached by docket and config. The app also accepts a visitor's own API key.
@@ -264,13 +265,13 @@ The main deliverable, and where most of the budget goes.
 
 | Bucket | Amount | Spent by 2 Dec | Covers |
 |---|---|---|---|
-| Development | $10 | $7.62 | Prompt and design work on 5 small dev dockets and 2 large ones, and the verifier trials |
-| Evaluation | $20 | $19.74 | Reader stage on 17 dockets, the judge, Reference A, and a faithfulness check on a sample. Planned at $10; it grew when medium and large dockets were added |
-| Featured demo dockets | $12 | $0 | 5 or 6 pre-run dockets, including one high-volume docket |
-| Live runs | $20 | $0 | About ten runs at 100 comments each |
-| Reserve | $3 | $0 | Reruns, the coverage stage on the evaluation set, the injection test |
+| Development | $18.30 | $9.31 | Prompt and design work, the verifier and clustering trials. The remaining $9 covers the rest of the build: clustering on a large docket, the writer, form letters, the coverage agent, the injection test |
+| Evaluation | $19.74 | $19.74 | Reader stage on 17 dockets, the judge, Reference A, and a faithfulness check on a sample. Planned at $10; it grew when medium and large dockets were added. Closed |
+| Featured demo dockets | $10 | $0 | Four pre-run dockets, including one large one, in batch mode |
+| Live runs | $12 | $0 | About four runs of 100 comments each, at about $3 a run |
+| Reserve | $4.96 | $0 | Reruns and surprises |
 
-Total spent: $27.36 of $65. `scripts/run_eval.py` stops the evaluation bucket at $20 and `scripts/run_verify.py` at $23.
+Total spent: $29.05 of $65. Every script reads its bucket's limit from `pca/budgets.py` and stops before a call that would pass it.
 
 Verifier costs, measured: Sonnet checked 950 dev claims for $0.45 and Haiku for $0.02 (Batch API, about one call per comment). Opus checked 600 sampled evaluation claims for $1.75. Checking all 16,000 evaluation claims would cost about $7 with Sonnet and $20 or more with Opus.
 

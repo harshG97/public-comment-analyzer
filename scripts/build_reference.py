@@ -22,10 +22,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from pca.data.mirrulations import MirrulationsStore  # noqa: E402
 from pca.evaluation.reference import assemble, build_requests, scored  # noqa: E402
+from pca.budgets import BUDGETS  # noqa: E402
 from pca.llm import HAIKU, LLM, SONNET  # noqa: E402
 from pca.store import Store  # noqa: E402
 
-BUDGETS = {"development": 10.0, "evaluation": 10.0}
 
 
 def clip(text, limit=700):

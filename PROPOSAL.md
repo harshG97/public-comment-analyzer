@@ -80,7 +80,7 @@ ingest -> group_form_letters -> get_provisions -> readers (parallel, 2 models)
 | Get provisions | Evaluation: use DOCKET's provisions. Live: split the proposed rule into provisions. A `general` bucket holds comments on the rule as a whole or on the agency's reasoning | Strong LLM, live runs only |
 | Readers | Extract claims with sentence IDs, stance, provision and commenter type. Two models read independently. A comment longer than 32,000 characters is read in parts, one call per part | Small LLM and strong LLM, in parallel |
 | Merge readers | Every claim from the strong reader, plus each claim from the small reader that cites a different set of sentences | Code |
-| Cluster claims | Merge equivalent claims across comments into named arguments per provision | Embeddings, then strong LLM |
+| Cluster claims | List the specific points made, assign every claim to a point, then group the points into arguments by position. Large dockets are split into topics first | Strong LLM. No embeddings, and provisions are not used, since most claims are tied to none |
 | Verify | Fresh context: checks each claim against its quoted sentences and says whether it is supported, mis-cited, overstated or unsupported. Never sees reader reasoning. Unsupported claims are dropped; overstated ones are marked. No repair loop, since unsupported claims are under 1% | A cheap LLM screens every claim; the strongest LLM checks the ones it flags |
 | Coverage audit | An agent with search tools looks for arguments the readers missed, starting from sentences no claim cites. Capped tool calls. New claims go through Verify | Strong LLM agent |
 | Flag disagreements | Compare the two readers per comment and build a review list | Code |
@@ -149,15 +149,15 @@ Embeddings run locally (MiniLM), with no API cost.
 - Develop prompts on Haiku; run Sonnet only at milestones.
 - Print a projected cost before every batch, and enforce a hard cap per budget bucket.
 
-**Budget: $65 in total. Spent by 2 December 2026: $27.36.**
+**Budget: $65 in total. Spent by 2 December 2026: $29.05. The split below was agreed that day.**
 
 | Bucket | Amount | Spent | Covers |
 |---|---|---|---|
-| Development | $10 | $7.62 | Prompt and design work on 5 small dev dockets and 2 large ones, and the verifier trials |
-| Evaluation | $20 | $19.74 | Reader stage on 17 dockets, the judge, Reference A, and a faithfulness check on a sample. Planned at $10; it grew when medium and large dockets were added |
-| Featured demo dockets | $12 | $0 | 5 or 6 pre-run dockets, including one high-volume docket |
-| Live runs | $20 | $0 | About ten runs at 100 comments each |
-| Reserve | $3 | $0 | Reruns, the coverage stage on the evaluation set, the injection test |
+| Development | $18.30 | $9.31 | Prompt and design work, the verifier and clustering trials. The remaining $9 covers the rest of the build: clustering on a large docket, the writer, form letters, the coverage agent, the injection test |
+| Evaluation | $19.74 | $19.74 | Reader stage on 17 dockets, the judge, Reference A, and a faithfulness check on a sample. Planned at $10; it grew when medium and large dockets were added. Closed |
+| Featured demo dockets | $10 | $0 | Four pre-run dockets, including one large one, in batch mode |
+| Live runs | $12 | $0 | About four runs of 100 comments each, at about $3 a run |
+| Reserve | $4.96 | $0 | Reruns and surprises |
 
 The reserve is now thin. The verifier and coverage stages reuse the cached reader outputs, so evaluating them costs only their own calls and the judge.
 
@@ -209,7 +209,7 @@ limits:
   live_max_unique_comments: 100 # sample above this, and say so in the UI
   max_tokens_per_comment: 40000 # applied as 160,000 characters
   reader_part_chars: 32000      # a longer comment is read in parts of this size
-  per_run_budget_usd: 2.00
+  per_run_budget_usd: 3.00
   eval_budget_usd: 20.00
   total_budget_usd: 65.00
   node_timeout_seconds: 120
@@ -298,8 +298,8 @@ Quotes need no accuracy metric: they are rebuilt from sentence IDs, so they are 
 
 Streamlit app (same live-progress pattern as the Canvas agent). This is where most of the budget and polish go.
 
-- **Featured dockets:** five or six pre-processed dockets that load instantly, with the recorded agent activity available as a replay. Candidates: the CMS prior authorization proposed rule (CMS-0057-P), one FAA airworthiness directive, one FWS species listing, and one high-volume docket with form-letter campaigns.
-- **Live run:** user selects a docket; the app fetches it from Mirrulations, groups form letters, samples up to about 100 unique comments, and runs the pipeline while showing each step, live counters, retries and verifier rejections. The budget covers about ten such runs.
+- **Featured dockets:** four pre-processed dockets that load instantly, with the recorded agent activity available as a replay. Candidates: the CMS prior authorization proposed rule (CMS-0057-P), one FAA airworthiness directive, one FWS species listing, and one high-volume docket with form-letter campaigns.
+- **Live run:** user selects a docket; the app fetches it from Mirrulations, groups form letters, samples up to about 100 unique comments, and runs the pipeline while showing each step, live counters, retries and verifier rejections. The budget covers about four such runs.
 - **Results view:** provisions ranked by attention, arguments with linked quotes highlighted in the original comment, campaigns listed separately, the "needs human review" list, a group-balance chart, failed and unreadable items, and cost and time.
 - **Evaluation page:** the results table and the injection test, with the limits stated.
 - **Guardrails:** cached results, a comment cap, a per-run budget, one live run at a time, and an access code. Visitors can also supply their own API key.
