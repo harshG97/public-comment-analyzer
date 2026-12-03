@@ -42,6 +42,7 @@ All runs are from 2 December 2026. "Dev set" is the five small dockets in `dev_s
 | 28 | Open-rule report with judgement on single commenters; first reports on two 140-comment dockets | Open: 44 of 93 single-commenter arguments kept, 88% of agency points carried. Large: sentiment right on both, but two overview statements merged opposing sides and one showed 96 comments for a view about 6 held | Fix the merged statements (prompt rule and code check) |
 | 29 | Rerun with one side per statement | No statement cites both sides; the hawk overview gives the support view its own line (5 comments). The open-rule writer kept 34 of 34 single-commenter arguments in CMS, against 8 of 34 one run earlier | Fix adopted. Open-rule judgement is not stable from run to run |
 | 30 | Open rules with the point rule; writer prompt cleaned | Every chosen argument and point covered, nothing removed, no statement on both sides. Open reports 786 to 1,396 words. "At a glance" ran past six statements in 6 of 14 reports | Adopted. "At a glance" left uncapped for now |
+| 31 | Sampling large dockets: tested on dockets read in full, then projected for two ICE dockets | Points from organisations' letters survive; points made only in short individual comments are the weak spot. Both ICE dockets project well over the remaining budget, mostly from clustering | Pending: cut the cost or drop the ICE dockets |
 
 ## Entries
 
@@ -359,6 +360,36 @@ Open-rule summaries by docket: APHIS-2013-0055 977, CMS-2018-0110 786, EPA-R05-O
 
 - **Reading it.** The writer covered everything it was given and nothing it was not. No statement was removed and none cites both sides. Finished-rule lengths moved little from entry 29 (dev 7,417 to 7,231), as expected from removing a rule that was being overridden. The open reports are now the shortest version so far, and their content no longer depends on the writer's judgement. One thing remains: "At a glance" had more than six statements in 6 of 14 reports (up to 10 in EPA). Splitting opposing sides into their own statements (entry 28) adds lines there.
 - **Decision.** Adopted for open rules. "At a glance" is left as it is for now (Harsh, 2 December), with no cap on its statements. Cost: $0.63.
+
+### 31. Sampling large dockets
+
+- **Why.** Harsh wanted two ICE dockets in the demo: ICEB-2025-0001 (ending "duration of status" for students; final rule July 2026; 21,947 comments) and ICEB-2026-0100 (OPT fees; comments closed November 2026, no final rule; 9,244 comments). Reading every comment would cost about $102 and $45 at batch prices, with $29.44 left in total. Grouping identical and near-identical comments (`scripts/count_distinct.py`) saves only 12 to 14%: most commenters wrote their own text.
+- **Change.** `pca/steps/sampling.py`. A docket whose full reading would cost more than $3 at batch prices (Harsh's threshold) is read in parts: one copy of each form letter and every comment with an attachment by both readers, every long typed comment (over 3,000 characters) by Haiku, and a random 1,000 short typed comments by Haiku. Each comment read carries the number of comments it stands for; counts resting on the sample are shown as "about". Every docket evaluated so far is under the threshold and is read and reported exactly as before (checked: identical reports from the cache).
+- **Test.** `scripts/check_sampling.py`, no model calls: on dockets read in full, draw the sampled plan (30% of short typed comments, at least 15, ten seeds), keep the claims that plan would have produced, and compare with the full run.
+
+| Docket | Comments | Short typed | Sampled | Stance error, points (worst) | Agency points still found | Count error, median (90th pct) |
+|---|---|---|---|---|---|---|
+| FAA-2017-0141 | 51 | 32 | 15 | 4.2 (17.8) | 78.8% | 33% (67%) |
+| AMS-NOP-19-0106 | 60 | 52 | 16 | 6.8 (20.5) | 87.0% | 0% (50%) |
+| FDA-2016-N-3818 | 100 | 70 | 21 | 3.0 (10.8) | 99.7% | 0% (0%) |
+| CMS-2014-0132 | 252 | 78 | 23 | 2.2 (7.1) | 95.5% | 0% (50%) |
+| FWS-R1-ES-2007-0024 | 140 | 114 | 34 | 2.0 (6.2) | 61.9% | 45% (235%) |
+
+Over all five: 93.6% of the agency points still found, stance shares off by 3.6 points on average.
+
+- **Reading it.** Where the agency's points come from organisations' letters, which are read in full, sampling loses almost nothing (FDA, CMS). Where they come from short comments by individuals, it loses many (the hawk docket, 62% at a 30% sample). Stance shares hold even with 15 to 34 comments sampled; with 1,000 they should be within about 3 points. For the ICE dockets the sample is 6% of short comments, so a point made in k short comments is missed with a chance of about 0.94^k: half the time at 10, 14% at 30, 4% at 50.
+- **A bug found on the way.** Newer dockets in the mirror name the Federal Register text `_content.html`, not `_content.htm`, so the final rule of ICEB-2025-0001 loaded empty and the docket looked open. Fixed.
+- **Projection for the ICE dockets** (batch prices). Claims expected from the rates in our evaluation (attachment comment 20.2 claims with both readers, long typed 8.6 with Haiku, short typed 3.8 with Haiku); clustering from `run_cluster.py`'s rough formula.
+
+| | ICEB-2025-0001 | ICEB-2026-0100 |
+|---|---|---|
+| Read: form letters (copies read), attachments, long typed, short sample | 532, 749, 2,211, 1,000 | 279, 581, 1,285, 1,000 |
+| Reading | $10.15 | $8.69 |
+| Claims expected | about 40,000 | about 28,000 |
+| Clustering | about $15 | about $10 |
+| Matching the agency's points | about $1 to $2 | none (open rule) |
+
+- **Decision.** Pending. Either docket alone would take most of what is left. Clustering, not reading, is now the larger cost, and it grows with the number of claims. Cost: $0 (no model calls).
 
 ## Choices made without an experiment
 
