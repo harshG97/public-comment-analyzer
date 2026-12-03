@@ -133,6 +133,31 @@ def draw(ids: list[str], n: int, seed: str, labels: list[int] | None = None) -> 
     return chosen
 
 
+@dataclass
+class Parts:
+    letters: dict[str, list[str]]    # form letters: the copy read -> the whole group
+    attached: list[str]
+    long_typed: list[str]
+    short_typed: list[str]
+
+
+def parts_of(docket: Docket) -> Parts:
+    """The docket's comments in the four parts a sampled docket is split into (see the top of this file)."""
+    comments = docket.comments
+    split = Parts({}, [], [], [])
+    for members in forms.near_groups([c.text for c in comments]).members():
+        first = comments[members[0]]
+        if len(members) > 1:
+            split.letters[first.comment_id] = [comments[i].comment_id for i in members]
+        elif any(s.kind == "attachment" for s in first.segments):
+            split.attached.append(first.comment_id)
+        elif len(first.text) > LONG_CHARS:
+            split.long_typed.append(first.comment_id)
+        else:
+            split.short_typed.append(first.comment_id)
+    return split
+
+
 def make_plan(docket: Docket, threshold: float = THRESHOLD_USD, sample_size: int = SAMPLE_SIZE,
               force: bool = False, seed: str = "", long_sample: int | None = None,
               strata: int = 0, embedder=None) -> Plan:
@@ -144,21 +169,9 @@ def make_plan(docket: Docket, threshold: float = THRESHOLD_USD, sample_size: int
         return Plan(docket.docket_id, False, projected, every, every)
 
     comments = docket.comments
-    groups = forms.near_groups([c.text for c in comments])
-    weight: dict[str, float] = {}
-    letters: dict[str, list[str]] = {}
-    attached, long_typed, pool = [], [], []
-    for members in groups.members():
-        first = comments[members[0]]
-        if len(members) > 1:
-            letters[first.comment_id] = [comments[i].comment_id for i in members]
-            weight[first.comment_id] = float(len(members))
-        elif any(s.kind == "attachment" for s in first.segments):
-            attached.append(first.comment_id)
-        elif len(first.text) > LONG_CHARS:
-            long_typed.append(first.comment_id)
-        else:
-            pool.append(first.comment_id)
+    split = parts_of(docket)
+    letters, attached, long_typed, pool = split.letters, split.attached, split.long_typed, split.short_typed
+    weight: dict[str, float] = {copy: float(len(members)) for copy, members in letters.items()}
     text_of = {c.comment_id: c.text for c in comments}
 
     def groups_of(ids: list[str], n: int, name: str) -> list[int] | None:
