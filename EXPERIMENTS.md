@@ -44,6 +44,7 @@ All runs are from 2 December 2026. "Dev set" is the five small dockets in `dev_s
 | 30 | Open rules with the point rule; writer prompt cleaned | Every chosen argument and point covered, nothing removed, no statement on both sides. Open reports 786 to 1,396 words. "At a glance" ran past six statements in 6 of 14 reports | Adopted. "At a glance" left uncapped for now |
 | 31 | Sampling large dockets: tested on dockets read in full, then projected for two ICE dockets | Points from organisations' letters survive; points made only in short individual comments are the weak spot. Both ICE dockets project well over the remaining budget, mostly from clustering | Pending: cut the cost or drop the ICE dockets |
 | 32 | Clustering a 500-comment slice of ICEB-2025-0001, current settings against cheap ones | Cheap settings cost 59% less but left 4.4% of claims unplaced (0.5% now). A full run would still take about $20 of the $22 left | Pending; recommended not to run the full docket |
+| 33 | Listing points from the whole docket, without topics, on the two 140-comment dockets | As good or better on both, and much better on the hawk docket (kept apart by argument 69.5% to 98.2%); about 40% cheaper; points are coarser | Pending: adopt for dockets up to about 1,000 claims |
 
 ## Entries
 
@@ -412,6 +413,25 @@ Other costs of the slice: reading $1.30, listing the rule's points $0.04, matchi
 - **Full run, projected.** At 10 claims per comment the full plan (4,492 comments read) gives about 46,000 claims. Clustering: about $22 at current settings, about $9 cheap. Remaining reading about $8.85, matching about $2, report about $0.50. So about $20 with cheap clustering, against $22.43 left in total.
 - **Decision.** Pending. Recommendation: do not run the full docket on this budget, and keep the slice as the record of how sampling and clustering behave at this scale. Cost: $6.73.
 
+### 33. Clustering without topics
+
+- **Question.** The topic split was added on an assumption (see the choices table). Does listing points from the whole docket in one call do as well on the two 140-comment dockets?
+- **Run.** `run_cluster.py --split-above 1100 --induce-sample 1100 --tag nosplit`: no topics, points listed from all 686 and 1,016 claims, then the usual assignment and grouping. No round 6. Batch.
+- **Result.**
+
+| | APHIS-2020-0101, current | without topics | Hawk, current | without topics |
+|---|---|---|---|---|
+| Points, arguments | 166, 43 | 60, 30 | 327, 37 | 113, 38 |
+| Claims left unplaced | 0 of 686 | 3 | 5 of 1,016 | 7 |
+| Largest argument (comments) | 136 | 136 | 131 | 122 |
+| Same-issue pairs kept together, by point / by argument | 26 / 34 of 34 | 30 / 30 of 34 | 44 / 76 of 131 | 78 / 84 of 131 |
+| Different-issue pairs kept apart, by point / by argument | 100% / 95.6% | 97.3% / 96.0% | 99.8% / 69.5% | 99.4% / 98.2% |
+
+Cost: $0.46 for both dockets (48 calls), against about $0.80 for the current design (entries 20 and 21, about 127 calls). The two listing calls returned about 9,600 output tokens each.
+
+- **Reading it.** On the hawk docket the result is much better at the argument level: the one-sided "oppose delisting" argument no longer absorbs nearly every issue (kept apart 69.5% to 98.2%), and more same-issue pairs end up together at both levels. On APHIS it is about even: four fewer same-issue pairs together by argument, more by point. Points are coarser, about a third as many, so reports would have fewer and broader specifics. A few more claims are left unplaced.
+- **Decision.** Pending. Recommendation: no topics for dockets up to about 1,000 claims; keep topics, with round 6, above that. Cost: $0.46.
+
 ## Choices made without an experiment
 
 | Choice | Why | Open risk |
@@ -433,4 +453,4 @@ With $29.05 spent and $35.95 left, the split was changed: $9 for the remaining b
 
 ## Spend
 
-$42.57 of $65 after entry 32: development $16.11, evaluation $19.74, featured $6.73. Development includes about $0.40 of a test still running (listing points without topics).
+$42.64 of $65 after entry 33: development $16.17, evaluation $19.74, featured $6.73.
