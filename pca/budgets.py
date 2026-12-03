@@ -15,11 +15,22 @@ Total budget: $65. Split agreed on 2 December 2026, with $29.05 already spent
 Changed 3 December 2026: featured raised from $10 to $14.20, taking the whole reserve ($4.20 once the
 evaluation limit is counted). It had paid for the ICEB-2025-0001 slice tests (EXPERIMENTS.md, entries 32
 and 34) as well as the four featured dockets. Live is unchanged. Nothing is left unallocated.
+
+Changed again 3 December 2026, for the full ICEB-2025-0001 run (Harsh's decision). The Anthropic console showed about
+$21 of credit left, while the ledger had $14.79 left: the ledger counts about $6 more than was billed. The limits are
+set so that what the ledger has left matches the $21 actually left:
+
+    development   $2.13 left, unchanged
+    evaluation    $0.76 left, unchanged
+    featured      $17.00 left, for the full ICE run (limit $12.31 spent + $17.00)
+    live          $1.11 left (limit $1.99 spent + $1.11), down from $10.01: live demo runs are not needed for now
+
+The limits now add up to $71.21 against the $65 actually budgeted, because of the ledger's overcount.
 """
 BUDGETS = {
     "development": 18.30,
     "evaluation": 20.50,
-    "featured": 14.20,
-    "live": 12.00,
+    "featured": 29.31,
+    "live": 3.10,
 }
-TOTAL = 65.00
+TOTAL = 65.00   # the real budget; the limits above add up to more because the ledger overcounts (see above)
