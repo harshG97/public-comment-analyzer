@@ -1,7 +1,8 @@
 """Cluster the claims that run_eval.py produced into arguments, and show how well it worked.
 
 Up to six rounds. Dockets with more than 1,100 claims are first split into topics
-(list the topics, then assign every claim to one). Then, inside each topic or
+(list the topics, then assign every claim to one), or with --piles embed into piles
+by embedding (k-means on the claims, then a short name for each pile). Then, inside each topic or
 each small docket, the specific points are listed, every claim is assigned to
 a point, and the points are grouped into arguments. For a docket that was
 split, a last round joins arguments that take the same position in different
@@ -51,9 +52,13 @@ def claims_digest(path) -> str:
 
 
 def settings(args) -> dict:
-    """The clustering settings that change the result. Two runs with the same claims and settings can share arguments."""
-    return {k: getattr(args, k) for k in ("config", "assign_model", "effort", "max_topics", "topic_size", "split_above",
-                                           "induce_sample", "join_max")}
+    """The clustering settings that change the result. Two runs with the same claims and settings can share arguments.
+    The pile settings are recorded only for piles by embedding, so arguments made before that option still match."""
+    chosen = {k: getattr(args, k) for k in ("config", "assign_model", "effort", "max_topics", "topic_size", "split_above",
+                                             "induce_sample", "join_max")}
+    if getattr(args, "piles", "topics") == "embed":
+        chosen.update(piles="embed", embed_model=args.embed_model)
+    return chosen
 
 
 def render(docket, arguments, claims_by_id) -> str:
@@ -95,6 +100,10 @@ def build_parser() -> argparse.ArgumentParser:
                         help="most topics a large docket is split into; more topics keep each pile near 150 claims")
     parser.add_argument("--topic-size", type=int, default=cluster.TOPIC_SIZE,
                         help="claims per topic to aim for when a docket is split. Larger piles mean fewer, larger listing calls")
+    parser.add_argument("--piles", choices=["topics", "embed"], default="topics",
+                        help="how a large docket is split: topics listed by a model and assigned by Haiku (rounds 1 and 2), "
+                             "or piles by embedding, named by Haiku (needs .[embed])")
+    parser.add_argument("--embed-model", default="minilm", help="with --piles embed: minilm, gemma or harrier (pca/embed.py)")
     parser.add_argument("--split-above", type=int, default=cluster.SPLIT_ABOVE,
                         help="split a docket into topics only when it has more claims than this")
     parser.add_argument("--induce-sample", type=int, default=cluster.INDUCE_SAMPLE,
@@ -153,19 +162,32 @@ async def main(argv: list[str] | None = None):
         return
 
     # ---- rounds 1 and 2: topics, for the big dockets ----
-    topic_requests = {d: cluster.induce_request(claims[d], "topics", rules[d], model_defaults=defaults, max_topics=args.max_topics,
-                                                sample_size=args.induce_sample, topic_size=args.topic_size) for d in big}
-    results = await run(topic_requests.values(), "round 1, list topics")
-    topics = {d: cluster.parse_groups(results.get(topic_requests[d].key), "topics") for d in big}
-    prepared = {d: cluster.assign_requests(claims[d], topics[d], "topics", rules[d], HAIKU) for d in big}
-    results = await run((r for d in big for r, _ in prepared[d]), "round 2, assign claims to topics")
-    buckets = {}
-    for d in docket_ids:
-        if d in big and topics[d]:
-            placed = cluster.collect_assignments(prepared[d], results, len(topics[d]))
-            buckets[d] = cluster.split_by_topic(claims[d], topics[d], placed)
-        else:
-            buckets[d] = {"": claims[d]}  # small docket, or the topic list failed: one pile
+    buckets = {d: {"": claims[d]} for d in docket_ids}  # a small docket, or a failed topic list: one pile
+    if args.piles == "embed":
+        # piles by embedding instead: same number of piles as topics would be asked for, each named by Haiku
+        from pca.embed import Embedder
+        embedder = Embedder(args.embed_model)
+        cut = {d: cluster.embedding_piles(claims[d], cluster.topics_wanted(len(claims[d]), args.max_topics, args.topic_size),
+                                          d, embedder) for d in big}
+        naming = {(d, i): cluster.name_request(pile, rules[d]) for d in big for i, pile in enumerate(cut[d])}
+        results = await run(naming.values(), f"piles by embedding ({args.embed_model}), name them")
+        for d in big:
+            buckets[d] = {}
+            for i, pile in enumerate(cut[d]):
+                title = cluster.parse_name(results.get(naming[(d, i)].key), f"Pile {i + 1}")
+                buckets[d][title if title not in buckets[d] else f"{title} ({i + 1})"] = pile
+    else:
+        topic_requests = {d: cluster.induce_request(claims[d], "topics", rules[d], model_defaults=defaults,
+                                                    max_topics=args.max_topics, sample_size=args.induce_sample,
+                                                    topic_size=args.topic_size) for d in big}
+        results = await run(topic_requests.values(), "round 1, list topics")
+        topics = {d: cluster.parse_groups(results.get(topic_requests[d].key), "topics") for d in big}
+        prepared = {d: cluster.assign_requests(claims[d], topics[d], "topics", rules[d], HAIKU) for d in big}
+        results = await run((r for d in big for r, _ in prepared[d]), "round 2, assign claims to topics")
+        for d in big:
+            if topics[d]:
+                placed = cluster.collect_assignments(prepared[d], results, len(topics[d]))
+                buckets[d] = cluster.split_by_topic(claims[d], topics[d], placed)
 
     # ---- rounds 3 and 4: the points in every pile, and which point each claim makes ----
     piles = {(d, topic): pile for d in docket_ids for topic, pile in buckets[d].items() if pile}

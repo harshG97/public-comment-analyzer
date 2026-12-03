@@ -106,6 +106,9 @@ async def main():
     parser.add_argument("--effort", choices=["default", "low"], default="default", help="passed to run_cluster.py")
     parser.add_argument("--assign-model", choices=["sonnet", "haiku"], default="sonnet", help="passed to run_cluster.py")
     parser.add_argument("--max-topics", type=int, default=25, help="passed to run_cluster.py")
+    parser.add_argument("--piles", choices=["topics", "embed"], default="topics",
+                        help="how a docket over 1,100 claims is split before clustering; passed to run_cluster.py")
+    parser.add_argument("--embed-model", default="minilm", help="with --piles embed; passed to run_cluster.py")
     args = parser.parse_args()
     if args.name in EVALUATION_LISTS:
         raise SystemExit(f"'{args.name}' is an evaluation list in configs/dockets/. Its folder holds evaluation results "
@@ -215,7 +218,8 @@ async def main():
     print("\n---- step 4, group the claims into points and arguments ----")
     clusterer = load_script("run_cluster")
     cluster_argv = common + ["--effort", args.effort, "--assign-model", args.assign_model,
-                             "--max-topics", str(args.max_topics), "--topic-size", str(args.topic_size)]
+                             "--max-topics", str(args.max_topics), "--topic-size", str(args.topic_size),
+                             "--piles", args.piles, "--embed-model", args.embed_model]
     wanted = clusterer.settings(clusterer.build_parser().parse_args(cluster_argv))
     # arguments built from the same claims with the same settings, and with no failed calls, are reused: a second
     # report for the same docket (for example --open) then refers to exactly the same arguments as the first

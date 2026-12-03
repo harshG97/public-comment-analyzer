@@ -180,3 +180,17 @@ def test_piles_can_be_formed_by_embedding_and_named(tmp_path):
     assert request.purpose == "cluster_name" and request.user.startswith("RULE: Widget rule (X)\n\nCLAIMS\n[1] The fee is too high.")
     assert cluster.parse_name(Result("k", {"title": " Fees  for students "}), "Pile 1") == "Fees for students"
     assert cluster.parse_name(None, "Pile 1") == "Pile 1"
+
+
+def test_pile_settings_are_recorded_only_for_piles_by_embedding():
+    import importlib.util
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[1] / "scripts" / "run_cluster.py"
+    spec = importlib.util.spec_from_file_location("run_cluster", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    plain = module.settings(module.build_parser().parse_args(["--dockets", "x.txt"]))
+    assert "piles" not in plain  # arguments clustered before the option existed still match
+    embedded = module.settings(module.build_parser().parse_args(["--dockets", "x.txt", "--piles", "embed", "--embed-model", "gemma"]))
+    assert embedded == {**plain, "piles": "embed", "embed_model": "gemma"}
