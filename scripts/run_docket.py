@@ -34,6 +34,7 @@ import argparse
 import asyncio
 import importlib.util
 import json
+import random
 import sys
 from pathlib import Path
 
@@ -94,6 +95,12 @@ async def main():
                         help="sample a docket whose full reading would cost more than this, in dollars at batch prices")
     parser.add_argument("--sample", type=int, default=sampling.SAMPLE_SIZE, help="short typed comments read in a sampled docket")
     parser.add_argument("--force-sample", action="store_true", help="sample even under the threshold, to test sampling")
+    parser.add_argument("--limit", type=int, default=0,
+                        help="for tests: read only a random this many of the comments the plan reads. Use with --no-report")
+    parser.add_argument("--no-report", action="store_true", help="stop after clustering")
+    parser.add_argument("--effort", choices=["default", "low"], default="default", help="passed to run_cluster.py")
+    parser.add_argument("--assign-model", choices=["sonnet", "haiku"], default="sonnet", help="passed to run_cluster.py")
+    parser.add_argument("--max-topics", type=int, default=25, help="passed to run_cluster.py")
     args = parser.parse_args()
     if args.name in EVALUATION_LISTS:
         raise SystemExit(f"'{args.name}' is an evaluation list in configs/dockets/. Its folder holds evaluation results "
@@ -128,6 +135,11 @@ async def main():
         print(f"{d}: {len(docket.comments)} comments, {len(docket.unreadable_comments)} unreadable; {state}")
         plans[d] = sampling.make_plan(docket, args.threshold, args.sample, args.force_sample)
         plan = plans[d]
+        if args.limit and args.limit < len(plan.read):
+            keep = set(random.Random(f"{d}/limit{args.limit}").sample(plan.read, args.limit))
+            plan.read = [i for i in plan.read if i in keep]
+            plan.sonnet = [i for i in plan.sonnet if i in keep]
+            print(f"   --limit: reading {len(plan.read):,} of them, {len(plan.sonnet):,} by both readers")
         if plan.sampled:
             print(f"   reading all of it would cost about ${plan.projected_usd:.2f} (batch), over ${args.threshold:.2f}: sampling")
             for part, (total, read) in plan.parts.items():
@@ -196,7 +208,11 @@ async def main():
     common = ["--dockets", str(docket_list), "--mode", args.mode, "--bucket", args.bucket, "--runs", str(runs), "--cache", args.cache]
     report_flags = ["--reference", args.reference]
     print("\n---- step 4, group the claims into points and arguments ----")
-    await load_script("run_cluster").main(common)
+    await load_script("run_cluster").main(common + ["--effort", args.effort, "--assign-model", args.assign_model,
+                                                     "--max-topics", str(args.max_topics)])
+    if args.no_report:
+        print(f"\nstopped after clustering (--no-report). Results are in {base}/<docket>/")
+        return
     print("\n---- step 5, write the report ----")
     report = load_script("run_report")
     open_ones = [d for d in docket_ids if d not in finished]

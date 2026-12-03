@@ -58,6 +58,8 @@ INDUCE_SAMPLE = 300    # most claims shown when listing topics or points; a larg
 TOPIC_SIZE = 150       # claims per topic to aim for. Smaller topics scatter claims that make the same point
 ASSIGN_CHUNK = 40      # claims per assignment call
 MIN_TOPIC = 5          # a topic with fewer claims is folded into "Other"
+MAX_TOPICS = 25        # most topics asked for. A very large docket may raise it, so piles stay near TOPIC_SIZE
+JOIN_MAX = 150         # most arguments in one call of round 6; more are joined in steps (join_steps)
 
 _GROUP = {"type": "object",
           "properties": {"title": {"type": "string"}, "description": {"type": "string"}},
@@ -120,9 +122,9 @@ def sample(claims: list[Claim], size: int = INDUCE_SAMPLE) -> list[Claim]:
     return [claims[int(i * step)] for i in range(size)]
 
 
-def topics_wanted(claim_count: int) -> int:
-    """How many topics to ask for: about one per TOPIC_SIZE claims, between 3 and 25."""
-    return max(3, min(25, round(claim_count / TOPIC_SIZE)))
+def topics_wanted(claim_count: int, max_topics: int = MAX_TOPICS) -> int:
+    """How many topics to ask for: about one per TOPIC_SIZE claims, between 3 and max_topics."""
+    return max(3, min(max_topics, round(claim_count / TOPIC_SIZE)))
 
 
 def _numbered(texts: list[str]) -> str:
@@ -134,14 +136,16 @@ def _header(rule: str) -> str:
 
 
 # ---- listing: topics, or the points in a pile ----
-def induce_request(claims: list[Claim], kind: str, rule: str = "", model: str = SONNET) -> Request:
+def induce_request(claims: list[Claim], kind: str, rule: str = "", model: str = SONNET,
+                   model_defaults: bool = True, max_topics: int = MAX_TOPICS) -> Request:
     """Ask for the list of topics (kind="topics") or points (kind="points") in a pile of claims.
 
-    Runs at the model's default effort: listing what a few hundred claims say is
-    the kind of task where low effort made the single-call baseline shallow.
+    Runs at the model's default effort unless model_defaults is False: listing what a few hundred claims say is
+    the kind of task where low effort made the single-call baseline shallow. Low effort is an option for very
+    large dockets, where these calls are made for hundreds of piles.
     """
     shown = sample(claims)
-    ask = f"Return about {topics_wanted(len(claims))} topics.\n\n" if kind == "topics" else ""
+    ask = f"Return about {topics_wanted(len(claims), max_topics)} topics.\n\n" if kind == "topics" else ""
     return Request(
         model=model,
         system=load_prompt(f"cluster_{kind}"),
@@ -149,7 +153,7 @@ def induce_request(claims: list[Claim], kind: str, rule: str = "", model: str = 
         schema=SCHEMAS[kind],
         purpose=f"cluster_{kind}",
         max_tokens=16000,  # kept under the size at which the SDK insists on streaming, so live mode works
-        model_defaults=True,
+        model_defaults=model_defaults,
         expected_output_tokens=1500 if kind == "topics" else 40 * max(len(shown) // 2, 10),
     )
 
@@ -242,7 +246,7 @@ def build_points(claims: list[Claim], groups: list[Group], assignment: dict[str,
     return points, members.get(0, [])
 
 
-def merge_request(points: list[Point], rule: str = "", model: str = SONNET) -> Request | None:
+def merge_request(points: list[Point], rule: str = "", model: str = SONNET, model_defaults: bool = True) -> Request | None:
     """Ask which points belong to the same argument. No request when there is nothing to group."""
     if len(points) < 2:
         return None
@@ -255,7 +259,7 @@ def merge_request(points: list[Point], rule: str = "", model: str = SONNET) -> R
         schema=MERGE_SCHEMA,
         purpose="cluster_merge",
         max_tokens=16000,
-        model_defaults=True,
+        model_defaults=model_defaults,
         expected_output_tokens=60 * max(len(points) // 2, 5),
     )
 
@@ -320,10 +324,20 @@ def build_arguments(docket_id: str, topic: str, slot: int, claims: list[Claim], 
 
 
 # ---- grouping arguments across piles ----
-def across_request(arguments: list[Argument], rule: str = "", model: str = SONNET) -> Request | None:
+def across_request(arguments: list[Argument], rule: str = "", model: str = SONNET, model_defaults: bool = True) -> Request | None:
     """Ask which arguments from different piles take the same position. Uses the same prompt as grouping points."""
     return merge_request([Point(title=a.title, text=a.text, claim_ids=a.claim_ids, comment_ids=a.comment_ids) for a in arguments],
-                         rule, model)
+                         rule, model, model_defaults)
+
+
+def join_chunks(arguments: list[Argument], join_max: int = JOIN_MAX) -> list[list[Argument]]:
+    """Round 6 in steps, for a docket with more arguments than one call can group well.
+
+    The numbered arguments, in pile order, are cut into chunks of at most join_max. Each chunk is joined on its
+    own; the results are joined again, until one call holds them all. One chunk means the usual single call.
+    """
+    numbered = [a for a in arguments if not a.unclustered]
+    return [numbered[i:i + join_max] for i in range(0, len(numbered), join_max)] or [[]]
 
 
 def combine_across(docket_id: str, arguments: list[Argument], merged: list[Merged],

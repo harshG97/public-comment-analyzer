@@ -76,6 +76,13 @@ async def main(argv: list[str] | None = None):
                         help="model that assigns claims to points. Haiku is cheaper but placed claims loosely on the dev set. "
                              "Claims are always assigned to topics by Haiku")
     parser.add_argument("--tag", default="", help="suffix for the output files, to keep two runs side by side")
+    parser.add_argument("--effort", choices=["default", "low"], default="default",
+                        help="effort for listing topics and points and for grouping (rounds 1, 3, 5, 6). Low is cheaper, "
+                             "for very large dockets")
+    parser.add_argument("--max-topics", type=int, default=cluster.MAX_TOPICS,
+                        help="most topics a large docket is split into; more topics keep each pile near 150 claims")
+    parser.add_argument("--join-max", type=int, default=cluster.JOIN_MAX,
+                        help="most arguments joined in one call of round 6; more are joined in steps")
     parser.add_argument("--mode", choices=["live", "batch"], default="batch")
     parser.add_argument("--bucket", choices=sorted(BUDGETS), default="development")
     parser.add_argument("--runs", default="data/runs")
@@ -84,6 +91,7 @@ async def main(argv: list[str] | None = None):
     args = parser.parse_args(argv)
     batch = args.mode == "batch"
     assign_model = MODELS[args.assign_model]
+    defaults = args.effort == "default"  # False: Sonnet at low effort, as the readers run
 
     docket_ids = Path(args.dockets).read_text().split()
     base = Path(args.runs) / Path(args.dockets).stem
@@ -118,7 +126,8 @@ async def main(argv: list[str] | None = None):
         return
 
     # ---- rounds 1 and 2: topics, for the big dockets ----
-    topic_requests = {d: cluster.induce_request(claims[d], "topics", rules[d]) for d in big}
+    topic_requests = {d: cluster.induce_request(claims[d], "topics", rules[d], model_defaults=defaults, max_topics=args.max_topics)
+                      for d in big}
     results = await run(topic_requests.values(), "round 1, list topics")
     topics = {d: cluster.parse_groups(results.get(topic_requests[d].key), "topics") for d in big}
     prepared = {d: cluster.assign_requests(claims[d], topics[d], "topics", rules[d], HAIKU) for d in big}
@@ -133,7 +142,7 @@ async def main(argv: list[str] | None = None):
 
     # ---- rounds 3 and 4: the points in every pile, and which point each claim makes ----
     piles = {(d, topic): pile for d in docket_ids for topic, pile in buckets[d].items() if pile}
-    induce = {key: cluster.induce_request(pile, "points", rules[key[0]]) for key, pile in piles.items()}
+    induce = {key: cluster.induce_request(pile, "points", rules[key[0]], model_defaults=defaults) for key, pile in piles.items()}
     results = await run(induce.values(), "round 3, list points")
     listed = {key: cluster.parse_groups(results.get(request.key), "points") for key, request in induce.items()}
     prepared = {key: cluster.assign_requests(pile, listed[key], "points", rules[key[0]], assign_model) for key, pile in piles.items()}
@@ -144,7 +153,7 @@ async def main(argv: list[str] | None = None):
         points[key], unplaced[key] = cluster.build_points(pile, listed[key], placed, key[1])
 
     # ---- round 5: group the points into arguments ----
-    merges = {key: cluster.merge_request(points[key], rules[key[0]]) for key in piles}
+    merges = {key: cluster.merge_request(points[key], rules[key[0]], model_defaults=defaults) for key in piles}
     results = await run((r for r in merges.values() if r), "round 5, group points into arguments")
     merged = {key: cluster.parse_merge(results.get(request.key) if request else None, len(points[key]))
               for key, request in merges.items()}
@@ -160,14 +169,32 @@ async def main(argv: list[str] | None = None):
                 built[d] += cluster.build_arguments(d, topic, slot, pile, points[key], unplaced[key], merged[key], commenter)
         built[d].sort(key=lambda a: a.unclustered)  # grouped arguments first, in a stable order, for numbering
     split = [d for d in docket_ids if len([t for t in buckets[d] if buckets[d][t]]) > 1]
-    across = {d: cluster.across_request([a for a in built[d] if not a.unclustered], rules[d]) for d in split}
-    results = await run((r for r in across.values() if r), "round 6, join arguments across topics")
     before = {d: sum(not a.unclustered for a in built[d]) for d in docket_ids}
-    for d in split:
-        numbered = [a for a in built[d] if not a.unclustered]
-        grouping = cluster.parse_merge(results.get(across[d].key) if across[d] else None, len(numbered))
-        commenter = {c.comment_id: (c.commenter_group or "other") for c in dockets[d].comments}
-        built[d] = cluster.combine_across(d, built[d], grouping, commenter)
+    # a docket with more arguments than one call holds is joined in steps: chunks first, then their results
+    pending = {d: built[d] for d in split}
+    step = 0
+    while pending:
+        step += 1
+        chunks = {d: cluster.join_chunks(arguments, args.join_max) for d, arguments in pending.items()}
+        across = {(d, i): cluster.across_request(chunk, rules[d], model_defaults=defaults)
+                  for d, parts in chunks.items() for i, chunk in enumerate(parts)}
+        results = await run((r for r in across.values() if r), f"round 6, join arguments across topics (step {step})")
+        for d, parts in chunks.items():
+            commenter = {c.comment_id: (c.commenter_group or "other") for c in dockets[d].comments}
+            joined = []
+            for i, chunk in enumerate(parts):
+                request = across[(d, i)]
+                grouping = cluster.parse_merge(results.get(request.key) if request else None, len(chunk))
+                joined += [a for a in cluster.combine_across(d, chunk, grouping, commenter) if not a.unclustered]
+            alone = [a for a in pending[d] if a.unclustered]
+            shrank = len(joined) < sum(len(chunk) for chunk in parts)
+            if len(parts) > 1 and shrank:
+                pending[d] = joined + alone  # join the results of this step again
+                continue
+            # done: one call held them all, or a step joined nothing more. Number them with the unclustered ones last
+            keep = [cluster.Merged("", "", [n]) for n in range(1, len(joined) + 1)]
+            built[d] = cluster.combine_across(d, joined + alone, keep, commenter)
+            del pending[d]
 
     suffix = f"_{args.tag}" if args.tag else ""
     share = lambda kept, total: f"{100 * kept / total:5.1f}% of {total:<5}" if total else f"{'n/a':>15}"  # noqa: E731

@@ -144,3 +144,17 @@ def test_arguments_taking_the_same_position_in_different_topics_are_joined():
     assert alone.topic == "General" and alone.title == "Oppose the rule" and alone.stance == "support"  # stance from its claims
     assert sum(a.unclustered for a in final) == 3 and final[-1].argument_id == "X-1::arg::5"
     assert sorted(c for a in final for c in a.claim_ids) == sorted(c for a in arguments for c in a.claim_ids)
+
+
+def test_topics_and_joins_scale_with_options():
+    from pca.steps import cluster
+    assert cluster.topics_wanted(40_000) == 25 and cluster.topics_wanted(40_000, max_topics=100) == 100
+    assert cluster.topics_wanted(200) == 3
+    from pca.schemas import Argument
+    arguments = [Argument(argument_id=f"X::arg::{i}", docket_id="X", provision_id="general", text="t", stance="oppose",
+                          claim_ids=[f"c{i}"], unclustered=(i % 5 == 0)) for i in range(1, 13)]
+    chunks = cluster.join_chunks(arguments, join_max=4)
+    assert [len(c) for c in chunks] == [4, 4, 2] and all(not a.unclustered for c in chunks for a in c)
+    assert len(cluster.join_chunks(arguments)) == 1
+    request = cluster.induce_request([], "points", model_defaults=False)
+    assert not request.model_defaults and cluster.induce_request([], "points").model_defaults
