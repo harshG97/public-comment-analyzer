@@ -41,7 +41,7 @@ All runs are from 2 December 2026. "Dev set" is the five small dockets in `dev_s
 | 27 | Review of the statements the model check removed | 12 of 1,121 removed. Of 9 examined, 3 looked right and 6 were wrong or borderline | Model check off by default. Code checks stay |
 | 28 | Open-rule report with judgement on single commenters; first reports on two 140-comment dockets | Open: 44 of 93 single-commenter arguments kept, 88% of agency points carried. Large: sentiment right on both, but two overview statements merged opposing sides and one showed 96 comments for a view about 6 held | Fix the merged statements (prompt rule and code check) |
 | 29 | Rerun with one side per statement | No statement cites both sides; the hawk overview gives the support view its own line (5 comments). The open-rule writer kept 34 of 34 single-commenter arguments in CMS, against 8 of 34 one run earlier | Fix adopted. Open-rule judgement is not stable from run to run |
-| 30 | Open rules with the point rule; writer prompt cleaned | Every chosen argument and point covered, nothing removed, no statement on both sides. Open reports 786 to 1,396 words. "At a glance" ran past six statements in 6 of 14 reports | Adopted. Cap "At a glance" open |
+| 30 | Open rules with the point rule; writer prompt cleaned | Every chosen argument and point covered, nothing removed, no statement on both sides. Open reports 786 to 1,396 words. "At a glance" ran past six statements in 6 of 14 reports | Adopted. "At a glance" left uncapped for now |
 
 ## Entries
 
@@ -358,7 +358,7 @@ Open rules, single-commenter arguments kept, entry 28 and this run: APHIS-2013-0
 Open-rule summaries by docket: APHIS-2013-0055 977, CMS-2018-0110 786, EPA-R05-OAR-2021-0536 1,396, FAA-2017-0782 897, FWS-R1-ES-2022-0061 979, APHIS-2020-0101 1,076, FWS-R1-ES-2007-0024 1,130.
 
 - **Reading it.** The writer covered everything it was given and nothing it was not. No statement was removed and none cites both sides. Finished-rule lengths moved little from entry 29 (dev 7,417 to 7,231), as expected from removing a rule that was being overridden. The open reports are now the shortest version so far, and their content no longer depends on the writer's judgement. One thing remains: "At a glance" had more than six statements in 6 of 14 reports (up to 10 in EPA). Splitting opposing sides into their own statements (entry 28) adds lines there.
-- **Decision.** Adopted for open rules. Open: hold "At a glance" to six statements. Cost: $0.63.
+- **Decision.** Adopted for open rules. "At a glance" is left as it is for now (Harsh, 2 December), with no cap on its statements. Cost: $0.63.
 
 ## Choices made without an experiment
 
