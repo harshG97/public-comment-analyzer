@@ -40,6 +40,7 @@ All runs are from 2 December 2026. "Dev set" is the five small dockets in `dev_s
 | 26 | Finished rules: the rule applied to points as well | Sections 29% shorter (5,301 to 3,772 words). Two widely made arguments lost their only statement to the check | Adopted. The lost arguments led to entry 27 |
 | 27 | Review of the statements the model check removed | 12 of 1,121 removed. Of 9 examined, 3 looked right and 6 were wrong or borderline | Model check off by default. Code checks stay |
 | 28 | Open-rule report with judgement on single commenters; first reports on two 140-comment dockets | Open: 44 of 93 single-commenter arguments kept, 88% of agency points carried. Large: sentiment right on both, but two overview statements merged opposing sides and one showed 96 comments for a view about 6 held | Fix the merged statements (prompt rule and code check) |
+| 29 | Rerun with one side per statement | No statement cites both sides; the hawk overview gives the support view its own line (5 comments). The open-rule writer kept 34 of 34 single-commenter arguments in CMS, against 8 of 34 one run earlier | Fix adopted. Open-rule judgement is not stable from run to run |
 
 ## Entries
 
@@ -324,6 +325,22 @@ By docket, single-commenter arguments kept in the open report and agency points 
 - **Decision.** Fix the merged statements: a prompt rule that each statement gives one side, and a code check that removes a statement citing arguments of opposite stance. Open-rule judgement left as is for now. Cost: $0.49.
 - **Fix made.** The writer's rule "put opposing positions next to each other" now says each statement gives one side, never cites a support and an oppose argument together, and puts the opposing position in its own statement right after. The code check removes a statement that cites both sides. Run on the current reports, it catches exactly the 2 statements found above and nothing else.
 
+### 29. One side per statement, and how stable the writer's judgement is
+
+- **Run.** All three report sets again after the one-side rule (entry 28). The writer prompt changed, so every writer call was new.
+- **Result.** 547 statements, none citing both a support and an oppose argument, none removed by any check. The hawk overview now has the support view as its own statement: "Commenters supported delisting because the hawk's population has recovered substantially..." with 5 comments (A12.1, A12.2), after seven statements on the opposing side, and before one on requested changes. It has 9 statements against the prompt's three to six.
+
+| Summary words | Entry 28 | This run |
+|---|---|---|
+| Development, finished rules | 6,835 | 7,417 |
+| Development, open rules | 6,952 | 8,354 |
+| Scale dockets, finished rules | 4,518 | 4,750 |
+
+Open rules, single-commenter arguments kept, entry 28 and this run: APHIS-2013-0055 10 and 13 of 29. CMS-2018-0110 8 and 34 of 34. EPA-R05-OAR-2021-0536 10 and 10 of 12. FAA-2017-0782 8 and 9 of 9. FWS-R1-ES-2022-0061 8 and 8 of 9.
+
+- **Reading it.** The fix works, and the prompt alone prevented the error; the code check had nothing to remove. The other change is not from the fix. With the same instruction on single commenters, the writer kept 8 of 34 single-commenter arguments in CMS in one run and 34 of 34 in the next. Its judgement on what to include is not stable from run to run, so one run is not enough to compare prompt variants on this.
+- **Decision.** Keep the one-side rule and the check. For the open-rule report, a choice that should not change from run to run has to be made in code or with a firm rule, not left to judgement. Cost: $0.77.
+
 ## Choices made without an experiment
 
 | Choice | Why | Open risk |
@@ -344,4 +361,4 @@ With $29.05 spent and $35.95 left, the split was changed: $9 for the remaining b
 
 ## Spend
 
-$34.05 of $65 after entry 28: development $14.32, evaluation $19.74.
+$34.82 of $65 after entry 29: development $15.08, evaluation $19.74.
