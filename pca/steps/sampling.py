@@ -7,7 +7,8 @@ split into four parts, and only the last is sampled:
 - form letters: groups of identical or near-identical comments (steps/forms.py). One copy of each is
   read by both readers and stands for the whole group. The group size is a count, not an estimate.
 - comments with attachments, mostly letters from organisations: all read by both readers.
-- long typed comments (over LONG_CHARS): all read by the Haiku reader.
+- long typed comments (over LONG_CHARS): all read by the Haiku reader, or a random long_sample of them
+  when that is set (they make many claims each, and claims drive the cost of clustering).
 - short typed comments, each written by one person: a random sample of SAMPLE_SIZE is read by the
   Haiku reader, and each stands for (all of them) / (the sample). Counts that include them are estimates.
 
@@ -60,10 +61,12 @@ class Plan:
         if not self.sampled:
             return "Every comment"
         p = self.parts
+        long_typed = (f"all {p['long typed'][0]:,} long typed comments" if p['long typed'][1] == p['long typed'][0]
+                      else f"a random {p['long typed'][1]:,} of {p['long typed'][0]:,} long typed comments")
         return (f"All {p['attachments'][0]:,} comments with attachments; one copy of each of {p['form letters'][1]:,} "
-                f"form letters ({p['form letters'][0]:,} comments); all {p['long typed'][0]:,} long typed comments; "
+                f"form letters ({p['form letters'][0]:,} comments); {long_typed}; "
                 f"and a random {p['short typed'][1]:,} of {p['short typed'][0]:,} short typed comments. "
-                "Numbers marked \"about\" are estimates from that sample")
+                "Numbers marked \"about\" are estimates from those samples")
 
     def save(self, path: str | Path) -> None:
         data = {"docket_id": self.docket_id, "sampled": self.sampled, "projected_usd": round(self.projected_usd, 4),
@@ -85,7 +88,7 @@ def full_cost(docket: Docket) -> float:
 
 
 def make_plan(docket: Docket, threshold: float = THRESHOLD_USD, sample_size: int = SAMPLE_SIZE,
-              force: bool = False, seed: str = "") -> Plan:
+              force: bool = False, seed: str = "", long_sample: int | None = None) -> Plan:
     """force: sample even under the threshold, to test sampling on a docket that was read in full.
     seed: added to the docket ID to seed the sample; leave empty except to test how much the sample matters."""
     projected = full_cost(docket)
@@ -116,11 +119,17 @@ def make_plan(docket: Docket, threshold: float = THRESHOLD_USD, sample_size: int
         for comment_id in chosen:
             weight[comment_id] = len(pool) / len(chosen)
         estimated = set(chosen)
-    to_read = set(letters) | set(attached) | set(long_typed) | chosen
+    long_read = set(long_typed)
+    if long_sample is not None and long_sample < len(long_typed):
+        long_read = set(random.Random(f"{docket.docket_id}/long{long_sample}{seed}").sample(sorted(long_typed), long_sample))
+        for comment_id in long_read:
+            weight[comment_id] = len(long_typed) / len(long_read)
+        estimated |= long_read
+    to_read = set(letters) | set(attached) | long_read | chosen
     by_sonnet = set(letters) | set(attached)
     parts = {"form letters": [sum(len(m) for m in letters.values()), len(letters)],
              "attachments": [len(attached), len(attached)],
-             "long typed": [len(long_typed), len(long_typed)],
+             "long typed": [len(long_typed), len(long_read)],
              "short typed": [len(pool), len(chosen)]}
     return Plan(docket.docket_id, True, projected,
                 [i for i in every if i in to_read], [i for i in every if i in by_sonnet],

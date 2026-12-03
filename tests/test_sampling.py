@@ -81,3 +81,14 @@ def test_weights_change_ranking_counts_and_the_one_commenter_mark():
     assert "*(500 comments; A1)*" in exact                                   # a form letter is a count, not an estimate
     appendix = render_appendix("Fee rule", arguments, lambda a: None)
     assert "*oppose; about 40 comments: 40 individual*" in appendix and "**A2.1 Point 3.0** (about 40)" in appendix
+
+
+def test_long_typed_comments_can_be_sampled_too():
+    docket = make()
+    docket.comments += [comment(100 + i, f"Long comment {i} with its own reasons about the fee. " * 70) for i in range(6)]
+    plan = sampling.make_plan(docket, sample_size=5, force=True, long_sample=2)
+    assert plan.parts["long typed"] == [7, 2]
+    long_read = [i for i in plan.read if i.startswith("X-01") or i == "X-0007"]
+    assert len(long_read) == 2 and all(plan.weights.weight[i] == 3.5 and i in plan.weights.estimated for i in long_read)
+    assert "a random 2 of 7 long typed comments" in plan.describe()
+    assert sampling.make_plan(docket, sample_size=5, force=True).parts["long typed"] == [7, 7]

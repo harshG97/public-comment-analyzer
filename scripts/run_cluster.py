@@ -81,6 +81,8 @@ async def main(argv: list[str] | None = None):
                              "for very large dockets")
     parser.add_argument("--max-topics", type=int, default=cluster.MAX_TOPICS,
                         help="most topics a large docket is split into; more topics keep each pile near 150 claims")
+    parser.add_argument("--topic-size", type=int, default=cluster.TOPIC_SIZE,
+                        help="claims per topic to aim for when a docket is split. Larger piles mean fewer, larger listing calls")
     parser.add_argument("--split-above", type=int, default=cluster.SPLIT_ABOVE,
                         help="split a docket into topics only when it has more claims than this")
     parser.add_argument("--induce-sample", type=int, default=cluster.INDUCE_SAMPLE,
@@ -131,7 +133,7 @@ async def main(argv: list[str] | None = None):
 
     # ---- rounds 1 and 2: topics, for the big dockets ----
     topic_requests = {d: cluster.induce_request(claims[d], "topics", rules[d], model_defaults=defaults, max_topics=args.max_topics,
-                                                sample_size=args.induce_sample) for d in big}
+                                                sample_size=args.induce_sample, topic_size=args.topic_size) for d in big}
     results = await run(topic_requests.values(), "round 1, list topics")
     topics = {d: cluster.parse_groups(results.get(topic_requests[d].key), "topics") for d in big}
     prepared = {d: cluster.assign_requests(claims[d], topics[d], "topics", rules[d], HAIKU) for d in big}

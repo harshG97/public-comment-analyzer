@@ -128,9 +128,9 @@ def sample(claims: list[Claim], size: int = INDUCE_SAMPLE) -> list[Claim]:
     return [claims[int(i * step)] for i in range(size)]
 
 
-def topics_wanted(claim_count: int, max_topics: int = MAX_TOPICS) -> int:
-    """How many topics to ask for: about one per TOPIC_SIZE claims, between 3 and max_topics."""
-    return max(3, min(max_topics, round(claim_count / TOPIC_SIZE)))
+def topics_wanted(claim_count: int, max_topics: int = MAX_TOPICS, topic_size: int = TOPIC_SIZE) -> int:
+    """How many topics to ask for: about one per topic_size claims, between 3 and max_topics."""
+    return max(3, min(max_topics, round(claim_count / topic_size)))
 
 
 def _numbered(texts: list[str]) -> str:
@@ -143,7 +143,8 @@ def _header(rule: str) -> str:
 
 # ---- listing: topics, or the points in a pile ----
 def induce_request(claims: list[Claim], kind: str, rule: str = "", model: str = SONNET,
-                   model_defaults: bool = True, max_topics: int = MAX_TOPICS, sample_size: int = INDUCE_SAMPLE) -> Request:
+                   model_defaults: bool = True, max_topics: int = MAX_TOPICS, sample_size: int = INDUCE_SAMPLE,
+                   topic_size: int = TOPIC_SIZE) -> Request:
     """Ask for the list of topics (kind="topics") or points (kind="points") in a pile of claims.
 
     Runs at the model's default effort unless model_defaults is False: listing what a few hundred claims say is
@@ -151,7 +152,7 @@ def induce_request(claims: list[Claim], kind: str, rule: str = "", model: str = 
     large dockets, where these calls are made for hundreds of piles.
     """
     shown = sample(claims, sample_size)
-    ask = f"Return about {topics_wanted(len(claims), max_topics)} topics.\n\n" if kind == "topics" else ""
+    ask = f"Return about {topics_wanted(len(claims), max_topics, topic_size)} topics.\n\n" if kind == "topics" else ""
     return Request(
         model=model,
         system=load_prompt(f"cluster_{kind}"),

@@ -95,6 +95,9 @@ async def main():
                         help="sample a docket whose full reading would cost more than this, in dollars at batch prices")
     parser.add_argument("--sample", type=int, default=sampling.SAMPLE_SIZE, help="short typed comments read in a sampled docket")
     parser.add_argument("--force-sample", action="store_true", help="sample even under the threshold, to test sampling")
+    parser.add_argument("--long-sample", type=int, default=None,
+                        help="in a sampled docket, read only a random this many long typed comments (default: all of them)")
+    parser.add_argument("--topic-size", type=int, default=150, help="passed to run_cluster.py")
     parser.add_argument("--limit", type=int, default=0,
                         help="for tests: read only a random this many of the comments the plan reads. Use with --no-report")
     parser.add_argument("--no-report", action="store_true", help="stop after clustering")
@@ -133,7 +136,7 @@ async def main():
     for d, docket in dockets.items():
         state = "finished rule" if d in finished else ("open rule (--open)" if args.open else "open rule (no final rule found)")
         print(f"{d}: {len(docket.comments)} comments, {len(docket.unreadable_comments)} unreadable; {state}")
-        plans[d] = sampling.make_plan(docket, args.threshold, args.sample, args.force_sample)
+        plans[d] = sampling.make_plan(docket, args.threshold, args.sample, args.force_sample, long_sample=args.long_sample)
         plan = plans[d]
         if args.limit and args.limit < len(plan.read):
             keep = set(random.Random(f"{d}/limit{args.limit}").sample(plan.read, args.limit))
@@ -209,7 +212,7 @@ async def main():
     report_flags = ["--reference", args.reference]
     print("\n---- step 4, group the claims into points and arguments ----")
     await load_script("run_cluster").main(common + ["--effort", args.effort, "--assign-model", args.assign_model,
-                                                     "--max-topics", str(args.max_topics)])
+                                                     "--max-topics", str(args.max_topics), "--topic-size", str(args.topic_size)])
     if args.no_report:
         print(f"\nstopped after clustering (--no-report). Results are in {base}/<docket>/")
         return
