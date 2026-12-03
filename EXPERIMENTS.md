@@ -43,7 +43,7 @@ All runs are from 2 December 2026. "Dev set" is the five small dockets in `dev_s
 | 29 | Rerun with one side per statement | No statement cites both sides; the hawk overview gives the support view its own line (5 comments). The open-rule writer kept 34 of 34 single-commenter arguments in CMS, against 8 of 34 one run earlier | Fix adopted. Open-rule judgement is not stable from run to run |
 | 30 | Open rules with the point rule; writer prompt cleaned | Every chosen argument and point covered, nothing removed, no statement on both sides. Open reports 786 to 1,396 words. "At a glance" ran past six statements in 6 of 14 reports | Adopted. "At a glance" left uncapped for now |
 | 31 | Sampling large dockets: tested on dockets read in full, then projected for two ICE dockets | Points from organisations' letters survive; points made only in short individual comments are the weak spot. Both ICE dockets project well over the remaining budget, mostly from clustering | Pending: cut the cost or drop the ICE dockets |
-| 32 | Clustering a 500-comment slice of ICEB-2025-0001, current settings against cheap ones | Cheap settings cost 59% less but left 4.4% of claims unplaced (0.5% now). A full run would still take about $20 of the $22 left | Do not run the full docket on this budget |
+| 32 | Clustering a 500-comment slice of ICEB-2025-0001, current settings against cheap ones | Cheap settings cost 59% less but left 4.4% of claims unplaced (0.5% now). A full run would still take about $20 of the $22 left | Pending; recommended not to run the full docket |
 
 ## Entries
 
@@ -410,7 +410,7 @@ Other costs of the slice: reading $1.30, listing the rule's points $0.04, matchi
 
 - **Reading it.** The cheap settings are not simply worse: they make fewer, more distinct arguments, so fewer different issues share one, but fewer same-issue pairs end up together. The clear loss is unplaced claims, mostly from Haiku's assignment: 4.4% of claims count towards nothing. Point-level figures are the same for both.
 - **Full run, projected.** At 10 claims per comment the full plan (4,492 comments read) gives about 46,000 claims. Clustering: about $22 at current settings, about $9 cheap. Remaining reading about $8.85, matching about $2, report about $0.50. So about $20 with cheap clustering, against $22.43 left in total.
-- **Decision.** Do not run the full docket on this budget. The slice stays as the record of how sampling and clustering behave at this scale. Cost: $6.73.
+- **Decision.** Pending. Recommendation: do not run the full docket on this budget, and keep the slice as the record of how sampling and clustering behave at this scale. Cost: $6.73.
 
 ## Choices made without an experiment
 
