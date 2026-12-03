@@ -45,6 +45,7 @@ All runs are from 2 December 2026. "Dev set" is the five small dockets in `dev_s
 | 31 | Sampling large dockets: tested on dockets read in full, then projected for two ICE dockets | Points from organisations' letters survive; points made only in short individual comments are the weak spot. Both ICE dockets project well over the remaining budget, mostly from clustering | Pending: cut the cost or drop the ICE dockets |
 | 32 | Clustering a 500-comment slice of ICEB-2025-0001, current settings against cheap ones | Cheap settings cost 59% less but left 4.4% of claims unplaced (0.5% now). A full run would still take about $20 of the $22 left | Pending; recommended not to run the full docket |
 | 33 | Listing points from the whole docket, without topics, on the two 140-comment dockets | As good or better on both, and much better on the hawk docket (kept apart by argument 69.5% to 98.2%); about 40% cheaper; points are coarser | Adopted: no topics up to 1,100 claims |
+| 34 | The slice again, cheap settings with piles of about 1,000 claims | About $0.65 against $0.98 (small piles) and $2.41 (current); kept apart by argument 96.6%, but 6.2% of claims unplaced | Pending |
 
 ## Entries
 
@@ -432,6 +433,26 @@ Cost: $0.46 for both dockets (48 calls), against about $0.80 for the current des
 - **Reading it.** On the hawk docket the result is much better at the argument level: the one-sided "oppose delisting" argument no longer absorbs nearly every issue (kept apart 69.5% to 98.2%), and more same-issue pairs end up together at both levels. On APHIS it is about even: four fewer same-issue pairs together by argument, more by point. Points are coarser, about a third as many, so reports would have fewer and broader specifics. A few more claims are left unplaced.
 - **Decision.** Adopted (Harsh, 3 December). No topics for dockets up to 1,100 claims, the setting tested (the hawk docket has 1,016); topics, with round 6, above that. Listing calls that show more than 300 claims get an output limit of 21,000 tokens, under the limit for live calls. Cost: $0.46.
 
+### 34. Bigger piles on the slice
+
+- **Question.** Clustering a very large docket costs most in the per-pile calls (listing points, grouping them). Entry 33 showed points can be listed from up to 1,100 claims. Do piles of about 1,000 claims cut the cost on the ICEB-2025-0001 slice, and at what loss?
+- **Run.** Same 5,172 claims as entry 32, cheap settings (low effort, Haiku assigning), `--topic-size 1000`: 6 topics instead of 33.
+- **Result.**
+
+| | Current (entry 32) | Cheap, small piles (entry 32) | Cheap, big piles |
+|---|---|---|---|
+| Clustering cost (batch) | $2.41 | $0.98 | about $0.65 |
+| Topics, points, arguments | 26, 1,132, 118 | 33, 785, 59 | 6, 212, 55 |
+| Claims left unplaced | 0.5% | 4.4% | 6.2% |
+| Same-issue pairs kept together, by point / by argument | 32.5% / 76.8% | 32.2% / 65.3% | 50.7% / 61.7% |
+| Different-issue pairs kept apart, by point / by argument | 99.6% / 74.6% | 99.6% / 89.2% | 98.7% / 96.6% |
+
+The cost is approximate: the featured run was clustering at the same time and the ledger does not record dockets, so some grouping calls were shared out by timing.
+
+- **Reading it.** Bigger piles make fewer, broader points (212 against 785), so more same-issue pairs share a point and very few different issues share an argument. But more claims fit none of the listed points: 6.2% count towards nothing, against 0.4 to 0.7% in entry 33, where Sonnet assigned claims and listed points at default effort. So the unplaced claims come mostly from the cheap settings, not from the pile size.
+- **Full run, projected.** With 500 long typed comments read, about 30,000 claims: clustering about $4, reading $8.58, matching about $2, report about $0.50, so about $15. With Sonnet assigning claims (fewer unplaced), about $3 more.
+- **Decision.** Pending. Cost: about $0.65.
+
 ## Choices made without an experiment
 
 | Choice | Why | Open risk |
@@ -453,4 +474,4 @@ With $29.05 spent and $35.95 left, the split was changed: $9 for the remaining b
 
 ## Spend
 
-$42.64 of $65 after entry 33: development $16.17, evaluation $19.74, featured $6.73.
+$45.21 of $65 after entry 34: development $16.17, evaluation $19.74, featured $9.30 (including the featured run, in progress).
