@@ -39,6 +39,7 @@ All runs are from 2 December 2026. "Dev set" is the five small dockets in `dev_s
 | 25 | Finished rules: sections limited to widely made or answered arguments; sentiment label added | 76 of 139 arguments, but only 8% fewer words. The length is in single-comment points inside widely made arguments | Apply the same rule to points (entry 26) |
 | 26 | Finished rules: the rule applied to points as well | Sections 29% shorter (5,301 to 3,772 words). Two widely made arguments lost their only statement to the check | Adopted. The lost arguments led to entry 27 |
 | 27 | Review of the statements the model check removed | 12 of 1,121 removed. Of 9 examined, 3 looked right and 6 were wrong or borderline | Model check off by default. Code checks stay |
+| 28 | Open-rule report with judgement on single commenters; first reports on two 140-comment dockets | Open: 44 of 93 single-commenter arguments kept, 88% of agency points carried. Large: sentiment right on both, but two overview statements merged opposing sides and one showed 96 comments for a view about 6 held | Fix the merged statements (prompt rule and code check) |
 
 ## Entries
 
@@ -302,6 +303,26 @@ Summary words by docket: APHIS-2013-0055 1,675. CMS-2018-0110 908. EPA-R05-OAR-2
 - **Cost.** $1.40 so far, about 38% of what the report step has cost.
 - **Decision.** Off by default (`--model-check` turns it on). The code checks stay: a statement must cite something, state no quantity of commenters, and use no number its sources lack. Expected loss: roughly 3 statements in 1,100 with a wrong citation. Rerun from the cache with the check off: 171 statements, all kept, 76 of 76 chosen arguments cited. A corrected prompt for the check was not tried.
 
+### 28. Open rules, and the first large dockets
+
+- **Question.** How does the open-rule report behave with judgement on single-commenter arguments? And how do reports read on the two 140-comment dockets, with "widely made" set to 5% of the comments (7 here)?
+- **Run.** The five development dockets with `--no-agency` (written to `report_selective_open.md`), the two scale dockets as finished rules, and the development dockets refreshed as finished rules with every chosen point listed. Model check off.
+- **Result, open rules (five development dockets).**
+
+| | Finished-rule report | Open-rule report |
+|---|---|---|
+| Summary words, without the agency section | 6,835 | 6,952 |
+| Arguments from two or more comments cited | 46 of 46 | 46 of 46 |
+| Arguments from one comment cited | 30 of 93 (those the agency answered) | 44 of 93 |
+| Agency points found by the readers that the report carries | | 102 of 116 (88%) |
+
+By docket, single-commenter arguments kept in the open report and agency points carried: APHIS-2013-0055 10 of 29, 20 of 25. CMS-2018-0110 8 of 34, 4 of 13. EPA-R05-OAR-2021-0536 10 of 12, 60 of 60. FAA-2017-0782 8 of 9, 9 of 9. FWS-R1-ES-2022-0061 8 of 9, 9 of 9.
+
+- **Reading it, open rules.** Where single-commenter arguments are few, the writer keeps nearly all of them. Where there are about 30 (APHIS, CMS), it keeps about a third, and drops many that ask for a specific change, which the guideline says to include. It seems to cap the length itself. In CMS it dropped 9 of the 13 agency points. Overall 88%, between the earlier judgement prompt (80%) and the firm test (100%).
+- **Result, large dockets.** APHIS-2020-0101: 1,884 words, 19 of 43 arguments chosen, 44 points listed, sentiment in favour (133 support, 4 oppose, 3 modify). FWS-R1-ES-2007-0024 (hawk): 2,634 words, 13 of 37 arguments, 62 of 293 points, sentiment against (125 oppose, 5 support, 4 modify). Both labels are right. The hawk overview has 8 statements against the prompt's three to six.
+- **A new error.** Two overview statements, both on the large dockets, put opposing sides in one statement and cited both. In the hawk report, "Commenters supported delisting because ... which is the opposite of the view that the hawk remains threatened" cited two points of the support argument and one point of the opposing argument, so the count shown was 96 comments, for a view held by about 6. The count is computed correctly from what is cited; the citation is what is wrong. 2 of 492 statements in the current reports cite both a support and an oppose argument. The prompt's rule "put opposing positions next to each other" is the likely cause.
+- **Decision.** Fix the merged statements: a prompt rule that each statement gives one side, and a code check that removes a statement citing arguments of opposite stance. Open-rule judgement left as is for now. Cost: $0.49.
+
 ## Choices made without an experiment
 
 | Choice | Why | Open risk |
@@ -322,4 +343,4 @@ With $29.05 spent and $35.95 left, the split was changed: $9 for the remaining b
 
 ## Spend
 
-$33.56 of $65 after entry 26: development $13.82, evaluation $19.74.
+$34.05 of $65 after entry 28: development $14.32, evaluation $19.74.
