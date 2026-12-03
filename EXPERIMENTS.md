@@ -556,6 +556,14 @@ Arguments are counted without the claims that fit none, as the reports count the
   - A pile whose points cannot be listed is listed in halves (every other claim, so each half spans the pile), and a half that fails in quarters. Points found in two parts are joined into one argument in round 5. Tested with a fake model on AMS-NOP-19-0106: when a call can hold 100 claims, its 331 claims are listed in quarters of 83 and nothing is lost.
   - Joining arguments in steps stops when a step joins fewer than 5% of them, or after 4 steps, and steps after the first deal the arguments out in turn, so arguments that were in different chunks meet.
 
+### 41. The ICE report's largest section was missing
+
+- **Found.** While updating RESULTS.md: the ICE report (entry 40) cited only 46 of the 96 arguments chosen for its body. Arguments joined across topics have no topic, so the 56 chosen arguments of that kind, the most widely made ones, went to one sections call listing 576 points (about 153,000 characters). Its answer was cut off at 16,000 and then 21,000 output tokens, and the section was lost; those arguments appeared only in "At a glance". The four featured reports were not affected (their largest call listed 56 points).
+- **Fix.** A sections call lists at most 100 points; a larger topic is written in parts, most widely made first, and an argument with more points than that is spread over several parts. A part that is still cut off is written again in halves, then quarters. Calls within the limits are unchanged: the eight featured reports were rebuilt from the cache with no new calls.
+- **Rerun.** `run_report.py` on the ICE docket: 25 calls in the first round, 12 from the cache. Cost $0.30 (projected $0.13).
+- **Result.** 96 of 96 chosen arguments cited, 624 of 625 listed points, 487 statements, 2 removed (quantity words). But the report grew from 3,768 to 18,287 words, and 418 of its 487 statements rest on 100 comments or fewer. The body covers every point the agency answered, and here the agency answered 623 points, most raised by a handful of the 22,000 commenters. The rule was set on small dockets, where the agency mostly answers points one or two commenters made. Also, the parts of one argument name their sections independently, so similar headings repeat ("Overall position on the rule", "Overall position", "Overall opposition to the rule").
+- **Decision.** Pending: a floor on answered points for large dockets, or keep the report as it is. Featured has $0.25 left.
+
 ## Choices made without an experiment
 
 | Choice | Why | Open risk |
