@@ -1,6 +1,6 @@
 """Cluster the claims that run_eval.py produced into arguments, and show how well it worked.
 
-Up to six rounds. Dockets with more than 300 claims are first split into topics
+Up to six rounds. Dockets with more than 1,100 claims are first split into topics
 (list the topics, then assign every claim to one). Then, inside each topic or
 each small docket, the specific points are listed, every claim is assigned to
 a point, and the points are grouped into arguments. For a docket that was
@@ -94,9 +94,6 @@ async def main(argv: list[str] | None = None):
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
     batch = args.mode == "batch"
-    if args.induce_sample > cluster.INDUCE_SAMPLE and not batch:
-        raise SystemExit("--induce-sample above the usual size gives listing calls a larger output limit, "
-                         "which live calls cannot take. Use --mode batch.")
     assign_model = MODELS[args.assign_model]
     defaults = args.effort == "default"  # False: Sonnet at low effort, as the readers run
 

@@ -14,10 +14,14 @@ Three levels, for a large docket:
 A model is never asked to sort a long list in one go. Each round is either
 "list what is here" or "which one does this belong to":
 
-1. list topics, 2. assign every claim to a topic (large dockets only),
+1. list topics, 2. assign every claim to a topic (dockets over 1,100 claims only),
 3. list the points in each pile, 4. assign every claim to a point,
 5. group the points in each pile into arguments,
-6. group those arguments across piles (large dockets only).
+6. group those arguments across piles (dockets over 1,100 claims only).
+
+Most dockets run only rounds 3 to 5, listing points from up to 1,100 claims in one call. The topic rounds were
+first used from 300 claims on an untested assumption; listing from the whole docket did as well or better on
+the two 140-comment dockets, and much better on the one-sided one (entry 33).
 
 Round 6 exists because topics cut across positions. On a docket where nearly
 every commenter opposed the rule, each topic pile produced its own "oppose the
@@ -53,8 +57,10 @@ from pca.llm import HAIKU, SONNET, Request, Result
 from pca.prompts import load_prompt
 from pca.schemas import Argument, Claim, Point
 
-SPLIT_ABOVE = 300      # a docket with more claims than this is split into topics first
-INDUCE_SAMPLE = 300    # most claims shown when listing topics or points; a larger pile is sampled
+SPLIT_ABOVE = 1100     # a docket with more claims than this is split into topics first (entry 33, tested at 1,100)
+INDUCE_SAMPLE = 1100   # most claims shown when listing topics or points; a larger pile is sampled
+LIST_SMALL = 300       # listing calls that show up to this many claims keep the output limit they always had
+LIST_MAX_TOKENS = 21000  # for larger listings: about twice the longest seen, and under the limit for live calls
 TOPIC_SIZE = 150       # claims per topic to aim for. Smaller topics scatter claims that make the same point
 ASSIGN_CHUNK = 40      # claims per assignment call
 MIN_TOPIC = 5          # a topic with fewer claims is folded into "Other"
@@ -152,9 +158,9 @@ def induce_request(claims: list[Claim], kind: str, rule: str = "", model: str = 
         user=f"{_header(rule)}{ask}CLAIMS\n{_numbered([c.text for c in shown])}",
         schema=SCHEMAS[kind],
         purpose=f"cluster_{kind}",
-        # kept under the size at which the SDK insists on streaming, so live mode works; a pile listed from more
-        # claims than usual gets room for a longer list, and must run in batch mode
-        max_tokens=16000 if len(shown) <= INDUCE_SAMPLE else 32000,
+        # both kept under the size at which the SDK insists on streaming, so live mode works. A listing from
+        # more than LIST_SMALL claims gets room for a longer list; the longest seen used about 9,600 tokens
+        max_tokens=16000 if len(shown) <= LIST_SMALL else LIST_MAX_TOKENS,
         model_defaults=model_defaults,
         expected_output_tokens=1500 if kind == "topics" else 40 * max(len(shown) // 2, 10),
     )

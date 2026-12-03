@@ -44,7 +44,7 @@ All runs are from 2 December 2026. "Dev set" is the five small dockets in `dev_s
 | 30 | Open rules with the point rule; writer prompt cleaned | Every chosen argument and point covered, nothing removed, no statement on both sides. Open reports 786 to 1,396 words. "At a glance" ran past six statements in 6 of 14 reports | Adopted. "At a glance" left uncapped for now |
 | 31 | Sampling large dockets: tested on dockets read in full, then projected for two ICE dockets | Points from organisations' letters survive; points made only in short individual comments are the weak spot. Both ICE dockets project well over the remaining budget, mostly from clustering | Pending: cut the cost or drop the ICE dockets |
 | 32 | Clustering a 500-comment slice of ICEB-2025-0001, current settings against cheap ones | Cheap settings cost 59% less but left 4.4% of claims unplaced (0.5% now). A full run would still take about $20 of the $22 left | Pending; recommended not to run the full docket |
-| 33 | Listing points from the whole docket, without topics, on the two 140-comment dockets | As good or better on both, and much better on the hawk docket (kept apart by argument 69.5% to 98.2%); about 40% cheaper; points are coarser | Pending: adopt for dockets up to about 1,000 claims |
+| 33 | Listing points from the whole docket, without topics, on the two 140-comment dockets | As good or better on both, and much better on the hawk docket (kept apart by argument 69.5% to 98.2%); about 40% cheaper; points are coarser | Adopted: no topics up to 1,100 claims |
 
 ## Entries
 
@@ -430,7 +430,7 @@ Other costs of the slice: reading $1.30, listing the rule's points $0.04, matchi
 Cost: $0.46 for both dockets (48 calls), against about $0.80 for the current design (entries 20 and 21, about 127 calls). The two listing calls returned about 9,600 output tokens each.
 
 - **Reading it.** On the hawk docket the result is much better at the argument level: the one-sided "oppose delisting" argument no longer absorbs nearly every issue (kept apart 69.5% to 98.2%), and more same-issue pairs end up together at both levels. On APHIS it is about even: four fewer same-issue pairs together by argument, more by point. Points are coarser, about a third as many, so reports would have fewer and broader specifics. A few more claims are left unplaced.
-- **Decision.** Pending. Recommendation: no topics for dockets up to about 1,000 claims; keep topics, with round 6, above that. Cost: $0.46.
+- **Decision.** Adopted (Harsh, 3 December). No topics for dockets up to 1,100 claims, the setting tested (the hawk docket has 1,016); topics, with round 6, above that. Listing calls that show more than 300 claims get an output limit of 21,000 tokens, under the limit for live calls. Cost: $0.46.
 
 ## Choices made without an experiment
 
@@ -444,7 +444,7 @@ Cost: $0.46 for both dockets (48 calls), against about $0.80 for the current des
 | For a finished rule, the sections cover only arguments and points made in 2 or more comments, and those the agency answered (points added after entry 25) | Harsh's decision, 2 December. Code chooses the arguments from the judge's matches (76 of 139 on the dev set) and the writer is told to cover each; it still sees no agency text. "At a glance" and the facts table are unchanged | An answered argument the judge failed to match is left out if one commenter made it. "Agency points carried" no longer measures a finished rule's report, only an open one (`--no-agency`) |
 | "Widely made" is 5% of the comments read, and never fewer than 2 | With a fixed bar of 2, the 140-comment hawk docket would list 161 points in its sections; at 5% (7 comments) it lists 62. Dockets of up to 40 comments are unchanged | The share was picked from two large dockets, not tested |
 | Points chosen by code are all listed to the writer | The writer's usual limit of 12 points per argument hid 4 chosen points on the dev set and would have hidden 84 of 161 on the hawk docket | A very large argument makes a long prompt and a long section |
-| Dockets over 300 claims are split into topics before points are listed | Assumed that one listing call should not see more than 300 claims. Never compared with listing from the whole pile; round 6 was later added to repair a side effect of the split (entries 20, 21) | The topic rounds may be unnecessary below about 1,000 claims. Being tested |
+| Dockets over 300 claims are split into topics before points are listed | Assumed that one listing call should not see more than 300 claims. Never compared with listing from the whole pile; round 6 was later added to repair a side effect of the split (entries 20, 21) | Tested in entry 33: now used only above 1,100 claims |
 | Reference points that bundle several requests are scored as one | Not noticed until the hand labels | Flatters recall slightly for every method. How common it is has not been counted |
 
 ## Budget decision, 2 December
