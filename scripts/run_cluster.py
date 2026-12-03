@@ -81,6 +81,10 @@ async def main(argv: list[str] | None = None):
                              "for very large dockets")
     parser.add_argument("--max-topics", type=int, default=cluster.MAX_TOPICS,
                         help="most topics a large docket is split into; more topics keep each pile near 150 claims")
+    parser.add_argument("--split-above", type=int, default=cluster.SPLIT_ABOVE,
+                        help="split a docket into topics only when it has more claims than this")
+    parser.add_argument("--induce-sample", type=int, default=cluster.INDUCE_SAMPLE,
+                        help="most claims shown when listing topics or points; a larger pile is sampled")
     parser.add_argument("--join-max", type=int, default=cluster.JOIN_MAX,
                         help="most arguments joined in one call of round 6; more are joined in steps")
     parser.add_argument("--mode", choices=["live", "batch"], default="batch")
@@ -90,6 +94,9 @@ async def main(argv: list[str] | None = None):
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
     batch = args.mode == "batch"
+    if args.induce_sample > cluster.INDUCE_SAMPLE and not batch:
+        raise SystemExit("--induce-sample above the usual size gives listing calls a larger output limit, "
+                         "which live calls cannot take. Use --mode batch.")
     assign_model = MODELS[args.assign_model]
     defaults = args.effort == "default"  # False: Sonnet at low effort, as the readers run
 
@@ -114,7 +121,7 @@ async def main(argv: list[str] | None = None):
             print(f"{label}: {len(requests)} calls, projected ${llm.projected_cost(requests, batch=batch):.2f} ({args.mode})")
         return await (llm.run_batch(requests) if batch else llm.call_many(requests)) if requests else {}
 
-    big = [d for d in docket_ids if len(claims[d]) > cluster.SPLIT_ABOVE]
+    big = [d for d in docket_ids if len(claims[d]) > args.split_above]
     total_tokens = sum(len(c.text) for d in docket_ids for c in claims[d]) / MEASURED_CHARS_PER_TOKEN
     rough = (1.5 * total_tokens * 1.0 + 0.5 * total_tokens * 5.0) / 1e6           # listing and grouping on Sonnet, with output
     rough += (1.6 * total_tokens * (1.0 if assign_model == SONNET else 0.05)) / 1e6 * 1.6  # assigning claims to points
@@ -126,8 +133,8 @@ async def main(argv: list[str] | None = None):
         return
 
     # ---- rounds 1 and 2: topics, for the big dockets ----
-    topic_requests = {d: cluster.induce_request(claims[d], "topics", rules[d], model_defaults=defaults, max_topics=args.max_topics)
-                      for d in big}
+    topic_requests = {d: cluster.induce_request(claims[d], "topics", rules[d], model_defaults=defaults, max_topics=args.max_topics,
+                                                sample_size=args.induce_sample) for d in big}
     results = await run(topic_requests.values(), "round 1, list topics")
     topics = {d: cluster.parse_groups(results.get(topic_requests[d].key), "topics") for d in big}
     prepared = {d: cluster.assign_requests(claims[d], topics[d], "topics", rules[d], HAIKU) for d in big}
@@ -142,7 +149,8 @@ async def main(argv: list[str] | None = None):
 
     # ---- rounds 3 and 4: the points in every pile, and which point each claim makes ----
     piles = {(d, topic): pile for d in docket_ids for topic, pile in buckets[d].items() if pile}
-    induce = {key: cluster.induce_request(pile, "points", rules[key[0]], model_defaults=defaults) for key, pile in piles.items()}
+    induce = {key: cluster.induce_request(pile, "points", rules[key[0]], model_defaults=defaults, sample_size=args.induce_sample)
+              for key, pile in piles.items()}
     results = await run(induce.values(), "round 3, list points")
     listed = {key: cluster.parse_groups(results.get(request.key), "points") for key, request in induce.items()}
     prepared = {key: cluster.assign_requests(pile, listed[key], "points", rules[key[0]], assign_model) for key, pile in piles.items()}

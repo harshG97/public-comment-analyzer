@@ -137,14 +137,14 @@ def _header(rule: str) -> str:
 
 # ---- listing: topics, or the points in a pile ----
 def induce_request(claims: list[Claim], kind: str, rule: str = "", model: str = SONNET,
-                   model_defaults: bool = True, max_topics: int = MAX_TOPICS) -> Request:
+                   model_defaults: bool = True, max_topics: int = MAX_TOPICS, sample_size: int = INDUCE_SAMPLE) -> Request:
     """Ask for the list of topics (kind="topics") or points (kind="points") in a pile of claims.
 
     Runs at the model's default effort unless model_defaults is False: listing what a few hundred claims say is
     the kind of task where low effort made the single-call baseline shallow. Low effort is an option for very
     large dockets, where these calls are made for hundreds of piles.
     """
-    shown = sample(claims)
+    shown = sample(claims, sample_size)
     ask = f"Return about {topics_wanted(len(claims), max_topics)} topics.\n\n" if kind == "topics" else ""
     return Request(
         model=model,
@@ -152,7 +152,9 @@ def induce_request(claims: list[Claim], kind: str, rule: str = "", model: str = 
         user=f"{_header(rule)}{ask}CLAIMS\n{_numbered([c.text for c in shown])}",
         schema=SCHEMAS[kind],
         purpose=f"cluster_{kind}",
-        max_tokens=16000,  # kept under the size at which the SDK insists on streaming, so live mode works
+        # kept under the size at which the SDK insists on streaming, so live mode works; a pile listed from more
+        # claims than usual gets room for a longer list, and must run in batch mode
+        max_tokens=16000 if len(shown) <= INDUCE_SAMPLE else 32000,
         model_defaults=model_defaults,
         expected_output_tokens=1500 if kind == "topics" else 40 * max(len(shown) // 2, 10),
     )
