@@ -168,6 +168,40 @@ def induce_request(claims: list[Claim], kind: str, rule: str = "", model: str = 
     )
 
 
+# ---- piles by embedding, instead of rounds 1 and 2 ----
+NAME_SAMPLE = 40       # claims shown when naming a pile formed by embedding
+_NAME_SCHEMA = {"type": "object", "properties": {"title": {"type": "string"}}, "required": ["title"],
+                "additionalProperties": False}
+
+
+def embedding_piles(claims: list[Claim], piles: int, seed: str, embedder=None) -> list[list[Claim]]:
+    """Cut a large docket into piles by k-means on the claims' embeddings, largest pile first.
+
+    An alternative to listing topics and assigning every claim to one. Piles are by subject, so the same position
+    can still land in several of them, and round 6 is still needed.
+    """
+    from pca.embed import Embedder, kmeans
+
+    ordered_claims = ordered(claims)
+    labels = kmeans((embedder or Embedder()).embed([c.text for c in ordered_claims]), piles, seed)
+    grouped: dict[int, list[Claim]] = {}
+    for claim, label in zip(ordered_claims, labels):
+        grouped.setdefault(label, []).append(claim)
+    return sorted(grouped.values(), key=lambda pile: (-len(pile), pile[0].claim_id))
+
+
+def name_request(claims: list[Claim], rule: str = "", model: str = HAIKU) -> Request:
+    """Ask for a short title for a pile formed by embedding, from a sample of its claims."""
+    shown = sample(claims, NAME_SAMPLE)
+    return Request(model=model, system=load_prompt("cluster_name"), user=f"{_header(rule)}CLAIMS\n{_numbered([c.text for c in shown])}",
+                   schema=_NAME_SCHEMA, purpose="cluster_name", max_tokens=1000, expected_output_tokens=30)
+
+
+def parse_name(result: Result | None, fallback: str) -> str:
+    title = " ".join(((result.data or {}).get("title") or "").split()) if result is not None and result.ok else ""
+    return title or fallback
+
+
 def parse_groups(result: Result | None, kind: str) -> list[Group]:
     """The topics or points a model listed. Empty if the call failed."""
     if result is None or not result.ok:

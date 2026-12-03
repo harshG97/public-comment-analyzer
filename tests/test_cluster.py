@@ -160,3 +160,23 @@ def test_topics_and_joins_scale_with_options():
     assert len(cluster.join_chunks(arguments)) == 1
     request = cluster.induce_request([], "points", model_defaults=False)
     assert not request.model_defaults and cluster.induce_request([], "points").model_defaults
+
+
+def test_piles_can_be_formed_by_embedding_and_named(tmp_path):
+    from pca.embed import Embedder
+    from pca.llm import Result
+    from pca.schemas import Claim
+    from pca.steps import cluster
+
+    def claim(n, text):
+        return Claim(claim_id=f"X-1-{n:04d}::m::1", comment_id=f"X-1-{n:04d}", docket_id="X-1", text=text, stance="oppose",
+                     sentence_ids=[1])
+
+    claims = [claim(i, "The fee is too high.") for i in range(5)] + [claim(10 + i, "Visa delays hurt students.") for i in range(3)]
+    embedder = Embedder(db=tmp_path / "e.db", encode=lambda texts: [[1.0, 0.0] if "fee" in t else [0.0, 1.0] for t in texts])
+    piles = cluster.embedding_piles(claims, 2, "s", embedder)
+    assert [len(p) for p in piles] == [5, 3] and {c.text for c in piles[1]} == {"Visa delays hurt students."}
+    request = cluster.name_request(piles[0], "Widget rule (X)")
+    assert request.purpose == "cluster_name" and request.user.startswith("RULE: Widget rule (X)\n\nCLAIMS\n[1] The fee is too high.")
+    assert cluster.parse_name(Result("k", {"title": " Fees  for students "}), "Pile 1") == "Fees for students"
+    assert cluster.parse_name(None, "Pile 1") == "Pile 1"

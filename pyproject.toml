@@ -16,6 +16,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+embed = ["sentence-transformers>=3", "numpy>=1.26"]
 
 [tool.setuptools.packages.find]
 include = ["pca*"]

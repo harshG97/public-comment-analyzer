@@ -92,3 +92,35 @@ def test_long_typed_comments_can_be_sampled_too():
     assert len(long_read) == 2 and all(plan.weights.weight[i] == 3.5 and i in plan.weights.estimated for i in long_read)
     assert "a random 2 of 7 long typed comments" in plan.describe()
     assert sampling.make_plan(docket, sample_size=5, force=True).parts["long typed"] == [7, 7]
+
+
+def test_draws_are_shared_out_over_groups_in_proportion():
+    assert sampling.allocate([50, 30, 20], 10) == [5, 3, 2]
+    assert sampling.allocate([90, 5, 5], 6) == [4, 1, 1]       # every group gets one when there are enough draws
+    assert sampling.allocate([90, 5, 5], 2) == [2, 0, 0]       # not enough for all: by size
+    assert sum(sampling.allocate([7, 13, 1, 40], 17)) == 17 and sampling.allocate([3, 2], 10) == [3, 2]
+    ids = [f"c{i:02d}" for i in range(30)]
+    labels = [0] * 20 + [1] * 8 + [2] * 2                      # in the sorted order of ids
+    drawn = sampling.draw(ids, 6, "s", labels)
+    by_group = [sum(1 for i in drawn if int(i[1:]) < 20), sum(1 for i in drawn if 20 <= int(i[1:]) < 28), sum(1 for i in drawn if int(i[1:]) >= 28)]
+    assert by_group == [4, 1, 1] and sum(drawn.values()) == 30   # weights add up to the whole pool
+    assert sampling.draw(ids, 6, "s", labels) == drawn and len(sampling.draw(ids, 6, "s")) == 6
+
+
+def test_a_stratified_plan_spreads_its_sample_over_kinds_of_comment(tmp_path):
+    from pca.embed import Embedder, kmeans
+    import numpy as np
+
+    def encode(texts):  # a stand-in model: one direction per kind of comment
+        return [[1.0, 0.0] if "fee" in t else [0.0, 1.0] for t in texts]
+
+    vectors = Embedder(db=tmp_path / "e.db", encode=encode).embed(["the fee", "a visa", "the fee again"])
+    assert np.allclose(vectors, [[1, 0], [0, 1], [1, 0]]) and kmeans(vectors, 2, "x")[0] == kmeans(vectors, 2, "x")[2]
+    docket = make()  # 20 short comments, all about the fee
+    docket.comments += [comment(200 + i, f"Comment {i} is about visa processing delays at consulates abroad.") for i in range(4)]
+    embedder = Embedder(db=tmp_path / "e.db", encode=encode)
+    plan = sampling.make_plan(docket, sample_size=6, force=True, strata=2, embedder=embedder)
+    visa = [i for i in plan.read if i.startswith("X-02")]
+    assert plan.strata == 2 and len(visa) >= 1 and "spread over 2 groups" in plan.describe()
+    assert abs(sum(plan.weights.weight[i] for i in plan.weights.estimated) - 24) < 1e-9
+    assert sampling.make_plan(docket, sample_size=6, force=True).strata == 0
