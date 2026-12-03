@@ -520,6 +520,23 @@ One statement removed in all eight reports (a quantity word). Cost of both runs 
 - **EPA's 220 arguments (entry 37).** Not a failure of joining across piles. All three pairs of piles had arguments joined, and the closest unjoined pairs are opposite sides of one issue or different requests. 136 of the 220 arguments come from one comment and 145 hold one point: the docket is 102 long technical letters, about 17 claims each, many with requests no one else made. Those appear in the report only when the agency answered them. One weakness noted, not changed: above 100 arguments, round 6 cuts chunks in the same order at every step, so some pairs may never be compared.
 - **Decision.** Pending. Recommended: keep topics; leave `--piles embed` as an option that is not used.
 
+### 39. Sampling at full scale, and three embedding models
+
+- **Question.** Entry 36 tested sampling on samples of 15 to 34 comments. Does the real setting, 1,000 of 15,817 short typed comments, give good estimates, and does stratifying by embedding help there?
+- **Run.** `read_short.py ICEB-2025-0001 --bucket live`: Haiku read all 15,817 short typed comments (84,530 claims from 15,691 comments; cost $1.99 against $3.27 projected). Then `check_sampling_full.py --embed-models minilm gemma harrier`: 50 samples of 1,000 per variant, random or stratified over 10 k-means groups, compared with the full read. Claims match when their TF-IDF cosine is at least 0.5 and they take the same stance; a claim's support is the number of comments making a matching claim, a stand-in for how many commenters made a point. Embedding took 16 s (MiniLM), 300 s (Gemma) and 776 s (Harrier) on Harsh's laptop.
+- **Result.**
+
+| Variant | Stance error, mean (worst) | Covered at support 2-5 / 6-20 / 21-100 / 101+ | Count error, median (90th pct), support 6-20 / 21-100 / 101+ |
+|---|---|---|---|
+| random | 0.45 (1.76) points | 16.1% / 49.9% / 90.8% / 100% | 76% (239%) / 36% (86%) / 17% (41%) |
+| stratified, MiniLM | 0.45 (1.61) | 16.1% / 50.0% / 91.9% / 100% | 76% (217%) / 35% (83%) / 14% (41%) |
+| stratified, Gemma | 0.47 (2.47) | 16.1% / 49.7% / 91.4% / 100% | 76% (232%) / 35% (84%) / 10% (39%) |
+| stratified, Harrier | 0.49 (2.40) | 16.2% / 49.4% / 90.8% / 100% | 76% (217%) / 35% (82%) / 13% (40%) |
+
+- **Reading it.** Stance shares are very accurate: half a point off on average, under 2.5 points in the worst of 200 samples. Coverage and count error follow what random sampling predicts at a 6.3% rate: a point made in k short comments is caught with chance 1 - 0.937^k (half the time at 10, 96% at 50), and its count rests on about 0.063k sampled comments, so its relative error is about 1/sqrt(0.063k). An "about N" count is good to within about a fifth when 100 or more short commenters make the point, and unreliable below 20. Support here is counted per claim, and a point gathers many claims, so the real counts behind points are larger and their errors smaller than in this table. Points over the report's threshold for widely made (5% of comments, about 1,100 for this docket) are well estimated, so the choice of what a report covers is safe. The weak spot is a point the agency answered that few short commenters made.
+- **Stratifying.** No gain from any of the three models: coverage within about one point of random, count errors within a few points, stance error the same or slightly worse. The groups are by subject, and points cut across subjects, so a proportional sample over 10 groups behaves like a random one.
+- **Decision.** Pending. Recommended: keep random sampling; leave stratifying and the larger embedding models unused. Consider showing sampled counts with less precision where few sampled comments stand behind them.
+
 ## Choices made without an experiment
 
 | Choice | Why | Open risk |
