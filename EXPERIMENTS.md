@@ -37,7 +37,8 @@ All runs are from 2 December 2026. "Dev set" is the five small dockets in `dev_s
 | 23 | Writer styles side by side: selective and complete | Selective is a third shorter but leaves out a fifth of the agency points the readers found | Superseded by 24 |
 | 24 | Selective writer with an explicit test for single-commenter arguments, public audience | Every argument came in: 93 of 93. Selective is now as complete as complete, at 9,219 words against 10,029 | Keep the test. Small dockets cannot be shortened by a content rule |
 | 25 | Finished rules: sections limited to widely made or answered arguments; sentiment label added | 76 of 139 arguments, but only 8% fewer words. The length is in single-comment points inside widely made arguments | Apply the same rule to points (entry 26) |
-| 26 | Finished rules: the rule applied to points as well | Sections 29% shorter (5,301 to 3,772 words). Two widely made arguments lost their only statement to the check | Adopted. A fallback for arguments the check empties is open |
+| 26 | Finished rules: the rule applied to points as well | Sections 29% shorter (5,301 to 3,772 words). Two widely made arguments lost their only statement to the check | Adopted. The lost arguments led to entry 27 |
+| 27 | Review of the statements the model check removed | 12 of 1,121 removed. Of 9 examined, 3 looked right and 6 were wrong or borderline | Model check off by default. Code checks stay |
 
 ## Entries
 
@@ -282,7 +283,24 @@ By docket, words before and after: APHIS-2013-0055 2,105 and 2,223. CMS-2018-011
 Summary words by docket: APHIS-2013-0055 1,675. CMS-2018-0110 908. EPA-R05-OAR-2021-0536 2,033. FAA-2017-0782 884. FWS-R1-ES-2022-0061 1,147.
 
 - **Reading it.** The estimate was about a third and the sections came out 29% shorter. The writer did not fill the space this time: words per statement stayed at 25 to 28. The two chosen arguments that are not cited are both widely made ("Explain the 5% threshold" in APHIS, "Do not restrict opioid and pain medication access" in CMS). In each the writer wrote one statement and the model check removed it for going slightly beyond the cited points. With fewer statements per argument, one removal can now empty an argument.
-- **Decision.** Adopted for finished rules. Open: a fallback when the check removes the only statement on a chosen argument, either a second attempt or a line built in code from the argument's own text. Cost: $0.30.
+- **Decision.** Adopted for finished rules. The two lost arguments were traced to wrong removals by the model check (entry 27). Cost: $0.30.
+
+### 27. Is the model check on the report worth keeping?
+
+- **Question.** The clean-context check removed the only statement on two widely made arguments in entry 26. How often are its removals right?
+- **What was looked at.** No new run. The statements it removed in the last five report runs, read against the arguments they cite.
+
+| | Count |
+|---|---|
+| Statements checked in the last five runs | 1,121 |
+| Removed by the model check | 12 |
+| Removals examined (the other 3 were overwritten) | 9 |
+| Looked right | 3 |
+| Wrong or borderline | 6 |
+
+- **Reading it.** The three that looked right were in one docket: each statement cited an argument that did not contain what it said. They were judged from the check's reasons, not verified against the sources. The six wrong ones follow a pattern. The check treats the points as the source and discounts the argument's own position line, so a statement that restates the position almost word for word is rejected ("the request is only in the argument title"). It also objected to "Commenters" with one commenter behind a statement, which its prompt says is fine, and in one case its reason says the statement matches and rejects it anyway. Three times a wrong removal took a widely made argument out of a report.
+- **Cost.** $1.40 so far, about 38% of what the report step has cost.
+- **Decision.** Off by default (`--model-check` turns it on). The code checks stay: a statement must cite something, state no quantity of commenters, and use no number its sources lack. Expected loss: roughly 3 statements in 1,100 with a wrong citation. Rerun from the cache with the check off: 171 statements, all kept, 76 of 76 chosen arguments cited. A corrected prompt for the check was not tried.
 
 ## Choices made without an experiment
 

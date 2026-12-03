@@ -1,8 +1,11 @@
 """Write the summary report for each docket from its arguments, and check it.
 
-Two rounds. The writer drafts an overview and the sections, and a small call labels the overall sentiment; then a check with
-a clean context compares every statement with the arguments it cites. Code
-adds all counts and removes statements that fail either check.
+The writer drafts an overview and the sections, and a small call labels the overall sentiment. Code then checks every
+statement (it must cite something, state no quantity of commenters, and use no number its sources lack), removes the
+ones that fail, and adds all counts.
+
+A second check by a model with a clean context, which compares each statement with the arguments it cites, is off by
+default. Of the removals reviewed, most were wrong (EXPERIMENTS.md, entry 27). --model-check turns it on.
 
 Needs arguments.jsonl in data/runs/<list>/<docket>/ (scripts/run_cluster.py).
 
@@ -86,6 +89,8 @@ async def main():
     parser.add_argument("--runs", default="data/runs")
     parser.add_argument("--cache", default=".cache/pca.db")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--model-check", action="store_true",
+                        help="also run the clean-context model check on every statement (off by default)")
     parser.add_argument("--no-agency", action="store_true", help="treat every rule as open: leave out what the agency answered")
     parser.add_argument("--reference", default="data/reference", help="folder with the agency points of finished rules")
     args = parser.parse_args()
@@ -151,7 +156,7 @@ async def main():
     checks, reworded = {}, Counter()
     for key, sections in drafted.items():
         reworded[key[0]] += report_check.apply_code_check(sections, by_id[key[0]])
-        checks[key] = report_check.build_requests(sections, by_id[key[0]], rule_name(dockets[key[0]]))
+        checks[key] = report_check.build_requests(sections, by_id[key[0]], rule_name(dockets[key[0]])) if args.model_check else []
     results = await run((request for prepared in checks.values() for request, _ in prepared), "round 2, check")
     unchecked = {key: report_check.apply_model_check(prepared, results) for key, prepared in checks.items()}
 
@@ -223,7 +228,8 @@ async def main():
           f"{str(totals['covered_all']) + ' of ' + str(totals['everything']):>20} {totals['words']:>6}")
     print("\n'by code': statements removed for citing nothing, stating a quantity of commenters, or a number not in their sources.")
     print(f"{sum(reworded.values())} statements that began 'Commenters ...' with one comment behind them were reworded to 'A commenter ...'.")
-    print("'by model': statements the clean-context check found unsupported by the arguments they cite.")
+    print("'by model': statements the clean-context check found unsupported by the arguments they cite."
+          if args.model_check else "the model check is off (--model-check turns it on), so 'by model' and 'unchecked' are 0.")
     print("removed statements are not shown in the report; they are in the JSON file with the reason.")
     print("\noverall sentiment (the model's label; the counts are from the data):")
     for d in docket_ids:
