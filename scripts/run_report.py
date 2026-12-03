@@ -73,17 +73,17 @@ def facts_for(docket, claims, arguments, plan=None) -> list[tuple[str, str]]:
     estimate = sampled and bool(weights.estimated)
 
     def number(n: float) -> str:
-        return f"about {sampling.rounded(n):,}" if estimate else f"{int(round(n))}"
+        return f"about {sampling.rounded(n):,}" if estimate else f"{int(round(n)):,}"
 
-    rows = [("Comments in the docket", str(len(docket.comments) + len(docket.unreadable_comments)))]
+    rows = [("Comments in the docket", f"{len(docket.comments) + len(docket.unreadable_comments):,}")]
     if sampled:
         rows += [("Comments read", f"{len(plan.read):,}"), ("Which comments were read", plan.describe())]
     rows += [
         ("Comments with at least one claim", number(weights.of(with_claims)) if sampled else str(len(with_claims))),
-        ("Comments that could not be read", str(len(docket.unreadable_comments))),
-        ("Long comments read only in part", str(cut)),
-        ("Claims extracted", str(len(claims))),
-        ("Arguments, and points made for them", f"{len(grouped)} arguments, {sum(len(a.points) for a in grouped)} points"),
+        ("Comments that could not be read", f"{len(docket.unreadable_comments):,}"),
+        ("Long comments read only in part", f"{cut:,}"),
+        ("Claims extracted", f"{len(claims):,}"),
+        ("Arguments, and points made for them", f"{len(grouped):,} arguments, {sum(len(a.points) for a in grouped):,} points"),
         ("Comments by main stance", ", ".join(f"{number(n)} {stance}" for stance, n in leaning.most_common())),
         ("Comments by kind of commenter", ", ".join(f"{number(n)} {kind}" for kind, n in kinds.most_common())),
     ]
@@ -216,11 +216,11 @@ async def main(argv: list[str] | None = None):
                            "chosen_cited": len(chosen[d] & cited), "arguments": len(writer.ranked(arguments[d])),
                            "points_listed": sum(len(points[d][a.argument_id]) for a in in_chosen),
                            "points": sum(len(a.points) for a in in_chosen)}
-            facts_here.append(("Final rule", f"Published. The sections below cover the arguments and points made in at least {bar[d]} "
+            facts_here.append(("Final rule", f"Published. The sections below cover the arguments and points made in at least {bar[d]:,} "
                                "comments, and those the agency answered. What the agency answered is at the end"))
         else:
             why = "Left out of this run" if args.no_agency else "Not in the data"
-            covers = (f" The sections below cover the arguments and points made in at least {bar[d]} comments; "
+            covers = (f" The sections below cover the arguments and points made in at least {bar[d]:,} comments; "
                       f"the rest are in report_arguments{suffix}.md") if d in chosen else ""
             facts_here.append(("Final rule", f"{why}. This summary covers the comments only.{covers}"))
         mood = sentiment.get(d)

@@ -43,7 +43,9 @@ class Weights:
     estimated: set[str] = field(default_factory=set)   # comments whose weight comes from the sample
 
     def of(self, comment_ids) -> float:
-        return sum(self.weight.get(i, 1.0) for i in set(comment_ids))
+        # summed in a fixed order: a set's order changes from run to run, and so would the last digits of the sum,
+        # and with them the order of two nearly tied arguments in what the writer is shown
+        return sum(self.weight.get(i, 1.0) for i in sorted(set(comment_ids)))
 
     def is_estimate(self, comment_ids) -> bool:
         return any(i in self.estimated for i in comment_ids)
@@ -51,7 +53,7 @@ class Weights:
     def spread(self, comment_ids) -> float:
         """Standard error of of(comment_ids): each sampled comment of weight w adds w(w - 1) to the variance. With a
         random sample of k comments that stand for w each, that is about w * sqrt(k); comments read in full add none."""
-        return sum(self.weight[i] * (self.weight[i] - 1) for i in set(comment_ids) if i in self.estimated) ** 0.5
+        return sum(self.weight[i] * (self.weight[i] - 1) for i in sorted(set(comment_ids)) if i in self.estimated) ** 0.5
 
 
 @dataclass
@@ -225,7 +227,7 @@ def apply(arguments: list[Argument], weights: Weights, group_of: dict[str, str] 
         argument.spread = weights.spread(argument.comment_ids)
         if group_of is not None:
             counts: dict[str, float] = {}
-            for comment_id in set(argument.comment_ids):
+            for comment_id in sorted(set(argument.comment_ids)):
                 kind = group_of.get(comment_id, "other")
                 counts[kind] = counts.get(kind, 0.0) + weights.weight.get(comment_id, 1.0)
             argument.counts_by_group = {kind: round(n) for kind, n in counts.items()}
