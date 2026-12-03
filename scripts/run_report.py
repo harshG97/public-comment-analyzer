@@ -127,12 +127,14 @@ async def main(argv: list[str] | None = None):
 
     failures = []  # (label, purpose) of calls that failed even after a retry
 
-    async def run(requests, label):
+    async def run(requests, label, record=True):
+        """record=False: the caller deals with failed calls itself and reports what is still missing."""
         requests = list(requests)
         if requests:
             print(f"{label}: {len(requests)} calls, projected ${llm.projected_cost(requests, batch=batch):.2f} ({args.mode})")
         results, failed = await llm.run_all(requests, batch)
-        failures.extend((label, r.purpose) for r in failed)
+        if record:
+            failures.extend((label, r.purpose) for r in failed)
         return results
 
     # ---- finished rules: what the agency answered, and so which arguments the body covers ----
@@ -150,30 +152,56 @@ async def main(argv: list[str] | None = None):
         points[d] = agency.selected_points(answers.get(d, []), arguments[d], bar[d])
 
     # ---- round 1: the writer ----
-    calls = {}  # (docket, kind, topic) -> (request, arguments shown)
+    # (docket, kind, topic, part...) -> (request, arguments shown, points listed). A topic with more chosen points than
+    # one call can answer is written in parts (writer.section_parts)
+    calls = {}
     for d in docket_ids:
         rule = rule_name(dockets[d])
-        calls[(d, "overview", "")] = writer.build_request(arguments[d], "overview", rule)
+        made = writer.build_request(arguments[d], "overview", rule)
+        if made:
+            calls[(d, "overview", "")] = (*made, None)
         for topic in dict.fromkeys(a.topic for a in writer.ranked(arguments[d])):
             pile = [a for a in arguments[d] if a.topic == topic and (d not in chosen or a.argument_id in chosen[d])]
-            calls[(d, "sections", topic)] = writer.build_request(pile, "sections", rule, topic, chosen=d in chosen,
-                                                                 points=points.get(d))
-    calls = {key: value for key, value in calls.items() if value}
+            for part, (shown, listed) in enumerate(writer.section_parts(pile, points.get(d))):
+                made = writer.build_request(shown, "sections", rule, topic, chosen=d in chosen, points=listed)
+                if made:
+                    calls[(d, "sections", topic, part)] = (*made, listed)
     # the overall sentiment: one small call per docket, shown the counted stances
     facts = {d: facts_for(dockets[d], claims[d], arguments[d], plans.get(d)) for d in docket_ids}
     stances = {d: dict(facts[d])["Comments by main stance"] for d in docket_ids}
     moods = {d: writer.sentiment_request(arguments[d], stances[d], rule_name(dockets[d])) for d in docket_ids}
     moods = {d: request for d, request in moods.items() if request}
-    first_round = [request for request, _ in calls.values()] + list(moods.values())
+    first_round = [request for request, _, _ in calls.values()] + list(moods.values())
     print(f"bucket '{args.bucket}' has ${llm.remaining():.2f} left")
     if args.dry_run:
         print(f"round 1 would be {len(first_round)} calls, projected "
               f"${llm.projected_cost(first_round, batch=batch):.2f} ({args.mode})")
         return
-    results = await run(first_round, "round 1, write")
+    results = await run(first_round, "round 1, write", record=False)
+    # a sections call whose answer failed, usually cut off at its output limit: write it again in halves, then quarters
+    ok = lambda request: bool(results.get(request.key) and results[request.key].ok)  # noqa: E731
+    for depth in range(2):
+        again, replaced = {}, {}
+        for key, (request, shown, listed) in calls.items():
+            halves = writer.halve_part(shown, listed) if key[1] == "sections" and not ok(request) else []
+            parts = {}
+            for i, (part_shown, part_listed) in enumerate(halves):
+                made = writer.build_request(part_shown, "sections", rule_name(dockets[key[0]]), key[2], chosen=key[0] in chosen,
+                                            points=part_listed)
+                if made:
+                    parts[key + (i,)] = (*made, part_listed)
+            again.update(parts)
+            replaced.update(parts if parts else {key: (request, shown, listed)})
+        if not again:
+            break
+        results.update(await run([request for request, _, _ in again.values()],
+                                 f"round 1, write {len(again)} halves of sections that failed", record=False))
+        calls = replaced
+    failures.extend(("round 1, write", request.purpose)
+                    for request in [r for r, _, _ in calls.values()] + list(moods.values()) if not ok(request))
     sentiment = {d: writer.parse_sentiment(results.get(request.key)) for d, request in moods.items()}
-    drafted = {key: writer.parse(results.get(request.key), key[1], shown, points.get(key[0]) if key[1] == "sections" else None)
-               for key, (request, shown) in calls.items()}
+    drafted = {key: writer.parse(results.get(request.key), key[1], shown, listed if key[1] == "sections" else None)
+               for key, (request, shown, listed) in calls.items()}
 
     # ---- the check, in code ----
     by_id = {d: {a.argument_id: a for a in arguments[d]} for d in docket_ids}
@@ -188,7 +216,13 @@ async def main(argv: list[str] | None = None):
     answered = {}
     for d in docket_ids:
         overview = drafted.get((d, "overview", ""), [])
-        body = [(key[2], sections) for key, sections in drafted.items() if key[0] == d and key[1] == "sections"]
+        body = []  # (topic, sections), the parts of one topic under one heading
+        for key, sections in drafted.items():
+            if key[0] == d and key[1] == "sections":
+                if body and body[-1][0] == key[2]:
+                    body[-1] = (key[2], body[-1][1] + sections)
+                else:
+                    body.append((key[2], sections))
         every = report_check.all_statements(overview) + [st for _, sections in body for st in report_check.all_statements(sections)]
         by_code = sum(1 for st in every if st.problems)
         kept = [st for st in every if not st.problems]

@@ -184,3 +184,25 @@ def test_a_statement_over_several_comments_does_not_open_with_a_commenter():
     assert agree("A commenter's letter asked for more time.", 2) == "Commenters' letter asked for more time."
     assert agree("A commenter said the fee is too high.", 1) == "A commenter said the fee is too high."
     assert agree("Commenters said the fee is too high.", 5) == "Commenters said the fee is too high."
+
+
+def test_a_large_pile_is_written_in_parts_and_a_failed_part_in_halves():
+    from pca.steps.writer import halve_part, section_parts
+
+    def arg(n, points, comments):
+        return Argument(argument_id=f"X::arg::{n}", docket_id="X", provision_id="general", text=f"Text {n}.", stance="oppose",
+                        claim_ids=[f"c{n}"], title=f"Argument {n}", comment_ids=[f"k{i}" for i in range(comments)],
+                        points=[Point(title=f"P{n}.{k}", text="t", claim_ids=[f"c{n}"], comment_ids=["k0"]) for k in range(points)])
+
+    big, middle, small = arg(1, 7, 30), arg(2, 3, 20), arg(3, 1, 10)
+    listed = {big.argument_id: set(range(7)), middle.argument_id: {0, 1, 2}, small.argument_id: {0}}
+    # within the limit: one part, the points unchanged, so the request is the same as before parts existed
+    assert section_parts([small, middle], listed, cap=10) == [([small, middle], listed)]
+    # over it: most widely made first, and the big argument's points spread over two parts
+    parts = section_parts([small, big, middle], listed, cap=4)
+    assert [([a.argument_id[-1] for a in shown], [sorted(p[a.argument_id]) for a in shown]) for shown, p in parts] == [
+        (["1"], [[0, 1, 2, 3]]), (["1"], [[4, 5, 6]]), (["2", "3"], [[0, 1, 2], [0]])]
+    halves = halve_part([middle, small], {middle.argument_id: {0, 1, 2}, small.argument_id: {0}})
+    assert [[(a.argument_id[-1], sorted(p[a.argument_id])) for a in shown] for shown, p in halves] == [
+        [("2", [0, 1])], [("2", [2]), ("3", [0])]]
+    assert halve_part([small], {small.argument_id: {0}}) == []  # one argument, one point: nothing left to cut

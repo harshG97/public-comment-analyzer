@@ -495,12 +495,14 @@ One statement removed in all eight reports (a quantity word). Cost of both runs 
 
 | Docket | Arguments, points (entry 35) | Sentiment (entry 35) | Finished report, words (entry 35) | Open report, words (entry 35) |
 |---|---|---|---|---|
-| FWS-R1-ES-2007-0024 (hawk) | 27, 140 (25, 140) | against (against) | 2,265 (1,972) | 1,485 (1,485) |
-| APHIS-2020-0101 | 34, 72 (32, 72) | in favour (in favour) | 1,499 (1,317) | 997 (997) |
+| FWS-R1-ES-2007-0024 (hawk) | 25, 140 (25, 140) | against (against) | 2,265 (1,972) | 1,485 (1,485) |
+| APHIS-2020-0101 | 32, 72 (32, 72) | in favour (in favour) | 1,499 (1,317) | 997 (997) |
 | AMS-NOP-19-0106 | 34, 88 (34, 88) | against (against) | 1,541 (1,222) | 860 (860) |
-| EPA-HQ-OAR-2022-0430 | 220, 350 (263, 638) | against (neutral) | 5,216 (6,402) | 1,783 (1,998) |
+| EPA-HQ-OAR-2022-0430 | 200, 350 (263, 638) | against (neutral) | 5,216 (6,402) | 1,783 (1,998) |
 
-- **Reading it.** No call failed, and every `--open` run reused the arguments of the finished run, so both reports on a docket refer to the same arguments. On EPA, two piles of about 860 claims instead of 13 of about 150 roughly halved the points (638 to 350). There are still 220 arguments, though, so joining arguments across piles leaves many apart. The sentiment label on EPA moved from neutral to against with the new arguments, while the counted stances are unchanged (43 modify, 36 oppose, 16 support): on a divided docket the label is not stable.
+Arguments are counted without the claims that fit none, as the reports count them (first written here with those claims included).
+
+- **Reading it.** No call failed, and every `--open` run reused the arguments of the finished run, so both reports on a docket refer to the same arguments. On EPA, two piles of about 860 claims instead of 13 of about 150 roughly halved the points (638 to 350). There are still 200 arguments, though, so joining arguments across piles leaves many apart. The sentiment label on EPA moved from neutral to against with the new arguments, while the counted stances are unchanged (43 modify, 36 oppose, 16 support): on a divided docket the label is not stable.
 - **A wording slip, fixed.** 11 statements opened "A commenter said" over 2, 14 or 19 comments. The writer is told only which points come from one commenter, and for the rest guessed singular from the claims' wording. Code now makes the opening agree with the count ("Commenters said"); the writer's requests are unchanged, so the reports were rewritten from the cache at no cost. A pronoun later in the sentence can still be singular ("Commenters said it does not object").
 
 ### 38. Piles by embedding on the slice, and EPA's many arguments
@@ -517,7 +519,7 @@ One statement removed in all eight reports (a quantity word). Cost of both runs 
 | Different-issue pairs kept apart, by point / by argument | 98.7% / 96.6% | 99.0% / 80.8% |
 
 - **Reading it.** Worse. Embeddings place claims by subject, and most of the slice argues one position, so the piles overlap: two of the five were both named "Opposition to ending duration of status", and 24 of the 34 arguments were joined across piles. The arguments came out broad: one in five pairs of claims on different agency points shares an argument, against one in thirty with topics. Same-issue claims share a point less often too. The saving is only rounds 1 and 2, a few cents.
-- **EPA's 220 arguments (entry 37).** Not a failure of joining across piles. All three pairs of piles had arguments joined, and the closest unjoined pairs are opposite sides of one issue or different requests. 136 of the 220 arguments come from one comment and 145 hold one point: the docket is 102 long technical letters, about 17 claims each, many with requests no one else made. Those appear in the report only when the agency answered them. One weakness noted, not changed: above 100 arguments, round 6 cuts chunks in the same order at every step, so some pairs may never be compared.
+- **EPA's 200 arguments (entry 37).** Not a failure of joining across piles. All three pairs of piles had arguments joined, and the closest unjoined pairs are opposite sides of one issue or different requests. 116 of the 200 arguments come from one comment and 145 hold one point (20 more claims fit no argument): the docket is 102 long technical letters, about 17 claims each, many with requests no one else made. Those appear in the report only when the agency answered them. One weakness noted, not changed: above 100 arguments, round 6 cuts chunks in the same order at every step, so some pairs may never be compared.
 - **Decision.** Pending. Recommended: keep topics; leave `--piles embed` as an option that is not used.
 
 ### 39. Sampling at full scale, and three embedding models

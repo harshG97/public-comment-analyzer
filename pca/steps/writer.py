@@ -34,6 +34,8 @@ from pca.steps.sampling import Weights, amount, count, rounded
 SECTION_ARGUMENTS = 60   # most arguments shown in one sections call; the rest appear only in the appendix
 OVERVIEW_ARGUMENTS = 15  # the overview sees this many of the most widely made arguments
 POINTS_SHOWN = 12        # points listed under an argument in the prompt, unless the caller chooses the points itself
+SECTION_POINTS = 100     # most chosen points listed in one sections call. On the ICE docket one call listed 576 and its
+                         # answer was cut off at 16,000 and then 21,000 output tokens, so its section was lost (entry 41)
 _SOURCE = re.compile(r"^\s*(\d+)(?:\.(\d+))?\s*$")
 
 _STATEMENT = {
@@ -123,6 +125,60 @@ def listing(arguments: list[Argument], points: dict[str, set[int]] | None = None
     """points: argument_id -> the points to list under it, all of them. Without it the first POINTS_SHOWN of each are listed."""
     return "\n".join(f"[{number}] " + describe(argument, number, None if points is None else points.get(argument.argument_id, set()))
                      for number, argument in enumerate(arguments, start=1))
+
+
+Part = tuple[list[Argument], "dict[str, set[int]] | None"]
+
+
+def section_parts(pile: list[Argument], points: dict[str, set[int]] | None, cap: int = SECTION_POINTS) -> list[Part]:
+    """Cut a pile of chosen arguments into parts small enough for one sections call each: at most cap listed points
+    and SECTION_ARGUMENTS arguments, most widely made first. An argument with more than cap points is spread over
+    several parts, each listing some of its points (the writer is told that only some are listed). A pile within the
+    limits is one part with points unchanged, so its request is the same as before parts existed."""
+    if points is None:
+        return [(pile, points)]
+    order = ranked(pile)
+    listed = {a.argument_id: sorted(points.get(a.argument_id, set())) for a in order}
+    if sum(len(v) for v in listed.values()) <= cap and len(order) <= SECTION_ARGUMENTS:
+        return [(pile, points)]
+    parts: list[Part] = []
+    current: list[Argument] = []
+    chosen: dict[str, set[int]] = {}
+    count = 0
+    for argument in order:
+        mine = listed[argument.argument_id]
+        for piece in [mine[i:i + cap] for i in range(0, len(mine), cap)] or [[]]:
+            if current and (count + len(piece) > cap or len(current) >= SECTION_ARGUMENTS):
+                parts.append((current, chosen))
+                current, chosen, count = [], {}, 0
+            current.append(argument)
+            chosen[argument.argument_id] = set(piece)
+            count += len(piece)
+    if current:
+        parts.append((current, chosen))
+    return parts
+
+
+def halve_part(arguments: list[Argument], points: dict[str, set[int]] | None) -> list[Part]:
+    """A part whose answer was cut off, cut in two by its listed points (an argument may land in both halves).
+    Empty when it cannot be cut: a single argument with at most one point listed."""
+    if points is None:
+        return []
+    items = [(a, k) for a in ranked(arguments) for k in (sorted(points.get(a.argument_id, set())) or [None])]
+    if len(items) < 2:
+        return []
+    halves = []
+    for chunk in (items[:len(items) // 2], items[len(items) // 2:]):
+        shown: list[Argument] = []
+        chosen: dict[str, set[int]] = {}
+        for argument, k in chunk:
+            if argument.argument_id not in chosen:
+                shown.append(argument)
+                chosen[argument.argument_id] = set()
+            if k is not None:
+                chosen[argument.argument_id].add(k)
+        halves.append((shown, chosen))
+    return halves
 
 
 SENTIMENTS = ["in favour", "neutral", "against"]

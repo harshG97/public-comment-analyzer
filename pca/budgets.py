@@ -31,11 +31,14 @@ Changed once more 3 December 2026 (Harsh's decision): the ICE run spent $14.49 o
 and the first clustering rounds, then stopped before round 4, which with Sonnet assigning claims would have cost
 $11.87. It is finished with Haiku assigning (about $2.20 to $2.70 more), so development's $2.13 moves to featured:
 development has nothing left (the remaining work needs no API calls), featured has $4.64.
+
+And again 3 December 2026 (Harsh's decision): the ICE report lost its largest section, a writer call cut off at its
+output limit (EXPERIMENTS.md, entry 41). $0.50 moves from live to featured to write it again in parts.
 """
 BUDGETS = {
     "development": 16.17,
     "evaluation": 20.50,
-    "featured": 31.44,
-    "live": 3.10,
+    "featured": 31.94,
+    "live": 2.60,
 }
 TOTAL = 65.00   # the real budget; the limits above add up to more because the ledger overcounts (see above)
