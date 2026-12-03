@@ -5,9 +5,9 @@ It never writes a count: software adds the number of comments behind each
 statement from what it cites, and builds the facts block and the appendix.
 A statement about one point cites that point, so its count is the point's and
 not the whole argument's. The only quantity the writer is told is whether an
-argument or point came from a single commenter, with a tag saying which, so it
-can write "a commenter" and fold one commenter's related points into a single
-statement instead of a line each.
+argument or point came from a single commenter, so it can write "a commenter".
+Code chooses what the sections cover (steps/agency.py): the widely made
+arguments and points, and for a finished rule those the agency answered.
 
 Two kinds of call. "sections" covers one pile of arguments (a topic, or a
 whole small docket) and returns headed sections of statements. "overview"
@@ -15,8 +15,8 @@ sees the most widely made arguments in the docket and returns a few opening
 statements. Both use the same prompt and the same statement format.
 
 A third, small call judges the overall sentiment of the comments: in favour,
-neutral or against. The label is the model's. The counted stances stay in the
-facts table.
+neutral or against. The label is the model's; the counted stances are shown
+beside it and in the facts table.
 
 Everything here is pure: build requests, read results, render. The checks on
 what the model wrote are in report_check.py.
@@ -53,22 +53,13 @@ SCHEMAS = {
 _OVERVIEW = ("Return an overview: three to six statements that tell a reader what the comments as a whole said, "
              "starting with the most widely made positions and including the main disagreement if there is one.")
 _SECTIONS = "Return the sections of the summary. Group related arguments under a short heading, and under each heading write the statements. "
-# Two styles of summary. Both get the same checks, counts and arguments file.
-#   selective  written for the public. Code chooses the arguments and points to cover (widely made ones, and for a
-#              finished rule those the agency answered) and the writer covers each. The arguments file is the
-#              complete record, and for a finished rule steps/agency.py lists every argument the agency answered.
-#   complete   written for agency staff. The writer must cover every argument, with rules for how many statements each
-#              gets, and is shown which single-commenter points share a comment. About half as long again on the dev set.
-# For a finished rule the caller has already chosen the arguments (steps/agency.py), so the selective writer covers all it is shown.
+# The summary is written for the public. Code chooses the arguments and points to cover (widely made ones, and for a
+# finished rule those the agency answered), and the writer covers each one it is shown. The arguments file is the
+# complete record, and for a finished rule steps/agency.py lists every argument the agency answered.
 _CHOSEN = (_SECTIONS + "Every argument in this list was chosen for the summary. Cover each one. "
            "Only some of an argument's points are listed, so their numbers can skip; cite a point by the number shown.")
-STYLES = {
-    "selective": {"prompt": "writer", "tags": False,
-                  "overview": _OVERVIEW, "sections": _SECTIONS + "Cover every argument that more than one commenter made."},
-    "complete": {"prompt": "writer_complete", "tags": True,
-                 "overview": _OVERVIEW,
-                 "sections": _SECTIONS + "Cover every argument, with the number of statements per argument that the rules give."},
-}
+_INSTRUCTIONS = {"overview": _OVERVIEW, "sections": _SECTIONS + "Cover every argument that more than one commenter made."}
+STYLE = "selective"  # the name in the report's file name (report_selective.md)
 
 
 @dataclass
@@ -104,22 +95,10 @@ def ranked(arguments: list[Argument]) -> list[Argument]:
     return sorted((a for a in arguments if not a.unclustered), key=lambda a: (-size(a), a.argument_id))
 
 
-def commenter_tags(arguments: list[Argument]) -> dict[str, str]:
-    """comment_id -> a short tag (c1, c2, ...) for every comment that is the only source of some argument or point."""
-    tags: dict[str, str] = {}
-    for argument in arguments:
-        for comments in [argument.comment_ids, *(p.comment_ids for p in argument.points[:POINTS_SHOWN])]:
-            if len(comments) == 1:
-                tags.setdefault(comments[0], f"c{len(tags) + 1}")
-    return tags
-
-
-def describe(argument: Argument, number: int | None = None, only: set[int] | None = None,
-             tags: dict[str, str] | None = None) -> str:
+def describe(argument: Argument, number: int | None = None, only: set[int] | None = None) -> str:
     """One argument as the writer and the report check see it.
 
-    No counts: kinds of commenter are named, not numbered. The one exception is the mark "one commenter",
-    with a tag when tags are given, so the writer can tell which single-commenter points share a comment.
+    No counts: kinds of commenter are named, not numbered. The one exception is the mark "one commenter".
     number: the argument's number in a listing, so its points can be numbered 3.1, 3.2. only: show just these points,
     under their own numbers; without it the first POINTS_SHOWN are shown.
     """
@@ -127,7 +106,7 @@ def describe(argument: Argument, number: int | None = None, only: set[int] | Non
         comments = item.comment_ids
         if len(comments) != 1 or size(item) != 1:  # a form letter or a sampled comment stands for more than one
             return ""
-        return f"one commenter, {tags[comments[0]]}" if tags and comments[0] in tags else "one commenter"
+        return "one commenter"
 
     kinds = ", ".join(sorted(argument.counts_by_group, key=lambda k: -argument.counts_by_group[k])) or "not recorded"
     single = one(argument)
@@ -140,10 +119,9 @@ def describe(argument: Argument, number: int | None = None, only: set[int] | Non
     return "\n".join(lines)
 
 
-def listing(arguments: list[Argument], with_tags: bool = False, points: dict[str, set[int]] | None = None) -> str:
+def listing(arguments: list[Argument], points: dict[str, set[int]] | None = None) -> str:
     """points: argument_id -> the points to list under it, all of them. Without it the first POINTS_SHOWN of each are listed."""
-    tags = commenter_tags(arguments) if with_tags else None
-    return "\n".join(f"[{number}] " + describe(argument, number, None if points is None else points.get(argument.argument_id, set()), tags)
+    return "\n".join(f"[{number}] " + describe(argument, number, None if points is None else points.get(argument.argument_id, set()))
                      for number, argument in enumerate(arguments, start=1))
 
 
@@ -180,23 +158,22 @@ def parse_sentiment(result: Result | None) -> tuple[str, str] | None:
 
 
 def build_request(arguments: list[Argument], kind: str, rule: str = "", topic: str = "",
-                  model: str = SONNET, style: str = "selective", chosen: bool = False,
+                  model: str = SONNET, chosen: bool = False,
                   points: dict[str, set[int]] | None = None) -> tuple[Request, list[Argument]] | None:
     """A writer call and the arguments it shows, in the order they are numbered. None when there is nothing to write about.
 
     chosen: the caller has already picked the arguments to cover, so a sections call is told to cover every one.
     points: argument_id -> the points to list under it, when the caller has picked those too. Give parse the same.
     """
-    settings = STYLES[style]
-    instruction = _CHOSEN if chosen and kind == "sections" and style == "selective" else settings[kind]
+    instruction = _CHOSEN if chosen and kind == "sections" else _INSTRUCTIONS[kind]
     shown = ranked(arguments)[:OVERVIEW_ARGUMENTS if kind == "overview" else SECTION_ARGUMENTS]
     if not shown:
         return None
     header = (f"RULE: {rule}\n" if rule else "") + (f"TOPIC: {topic}\n" if topic else "")
     request = Request(
         model=model,
-        system=load_prompt(settings["prompt"]),
-        user=f"{header}\n{instruction}\n\nARGUMENTS\n{listing(shown, settings['tags'], points)}".strip(),
+        system=load_prompt("writer"),
+        user=f"{header}\n{instruction}\n\nARGUMENTS\n{listing(shown, points)}".strip(),
         schema=SCHEMAS[kind],
         purpose=f"writer_{kind}",
         max_tokens=16000,

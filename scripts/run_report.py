@@ -1,24 +1,19 @@
 """Write the summary report for each docket from its arguments, and check it.
 
 The writer drafts an overview and the sections, and a small call labels the overall sentiment. Code then checks every
-statement (it must cite something, state no quantity of commenters, and use no number its sources lack), removes the
-ones that fail, and adds all counts.
-
-A second check by a model with a clean context, which compares each statement with the arguments it cites, is off by
-default. Of the removals reviewed, most were wrong (EXPERIMENTS.md, entry 27). --model-check turns it on.
+statement (it must cite something, state no quantity of commenters, use no number its sources lack, and not cite both
+sides), removes the ones that fail, and adds all counts.
 
 Needs arguments.jsonl in data/runs/<list>/<docket>/ (scripts/run_cluster.py).
 
 Usage, from the project root (needs ANTHROPIC_API_KEY):
 
     python scripts/run_report.py --dockets configs/dockets/dev_small.txt --mode live
-    python scripts/run_report.py --dockets configs/dockets/dev_small.txt --mode live --style complete
 
-Two styles. "selective" (the default) covers the arguments and points that code chooses: those made in several
-comments, and for a finished rule those the agency answered.
-"complete" covers every argument, with a fixed number of statements for each.
+The summary covers the arguments and points that code chooses: those made in several comments, and for a finished
+rule those the agency answered.
 
-Writes report_<style>.md (the summary), report_<style>.json (its statements, for comparing runs) and
+Writes report_selective.md (the summary), report_selective.json (its statements, for comparing runs) and
 report_arguments.md (every argument, with points and quotes) in each docket folder. Add --dry-run to see the
 projected cost of the first round.
 
@@ -100,20 +95,17 @@ async def main(argv: list[str] | None = None):
     parser.add_argument("--dockets", required=True, help="file with one docket ID per line")
     parser.add_argument("--config", default="both readers", help="which configuration's claims the arguments were built from")
     parser.add_argument("--tag", default="", help="suffix of the arguments file to read, and of the report written")
-    parser.add_argument("--style", choices=sorted(writer.STYLES), default="selective", help="how much the summary covers")
     parser.add_argument("--mode", choices=["live", "batch"], default="batch")
     parser.add_argument("--bucket", choices=sorted(BUDGETS), default="development")
     parser.add_argument("--runs", default="data/runs")
     parser.add_argument("--cache", default=".cache/pca.db")
     parser.add_argument("--dry-run", action="store_true")
-    parser.add_argument("--model-check", action="store_true",
-                        help="also run the clean-context model check on every statement (off by default)")
     parser.add_argument("--no-agency", action="store_true", help="treat every rule as open: leave out what the agency answered")
     parser.add_argument("--reference", default="data/reference", help="folder with the agency points of finished rules")
     args = parser.parse_args(argv)
     batch = args.mode == "batch"
     suffix = f"_{args.tag}" if args.tag else ""
-    name = f"report_{args.style}{'_open' if args.no_agency else ''}{suffix}"  # --no-agency writes beside the finished-rule report
+    name = f"report_{writer.STYLE}{'_open' if args.no_agency else ''}{suffix}"  # --no-agency writes beside the finished-rule report
 
     docket_ids = Path(args.dockets).read_text().split()
     base = Path(args.runs) / Path(args.dockets).stem
@@ -146,7 +138,7 @@ async def main(argv: list[str] | None = None):
     # ---- finished rules: what the agency answered, and so which arguments the body covers ----
     # ---- which arguments and points the sections cover (selective style) ----
     # Widely made ones always; for a finished rule also those the agency answered. Chosen in code, so the same docket
-    # gives the same choice on every run. The complete style covers everything.
+    # gives the same choice on every run.
     answers, chosen, points, bar = {}, {}, {}, {}
     for d in docket_ids:
         reference_path, matches_path = Path(args.reference) / f"{d}.jsonl", base / d / "matches.jsonl"
@@ -154,18 +146,17 @@ async def main(argv: list[str] | None = None):
             answers[d] = agency.build(scored([ReferenceClaim(**row) for row in read_jsonl(reference_path)]),
                                       [Match(**row) for row in read_jsonl(matches_path)], arguments[d], dockets[d].final_rules)
         bar[d] = agency.many(len(dockets[d].comments))  # "widely made" rises with the size of the docket
-        if args.style == "selective":
-            chosen[d] = agency.selected(answers.get(d, []), arguments[d], bar[d])
-            points[d] = agency.selected_points(answers.get(d, []), arguments[d], bar[d])
+        chosen[d] = agency.selected(answers.get(d, []), arguments[d], bar[d])
+        points[d] = agency.selected_points(answers.get(d, []), arguments[d], bar[d])
 
     # ---- round 1: the writer ----
     calls = {}  # (docket, kind, topic) -> (request, arguments shown)
     for d in docket_ids:
         rule = rule_name(dockets[d])
-        calls[(d, "overview", "")] = writer.build_request(arguments[d], "overview", rule, style=args.style)
+        calls[(d, "overview", "")] = writer.build_request(arguments[d], "overview", rule)
         for topic in dict.fromkeys(a.topic for a in writer.ranked(arguments[d])):
             pile = [a for a in arguments[d] if a.topic == topic and (d not in chosen or a.argument_id in chosen[d])]
-            calls[(d, "sections", topic)] = writer.build_request(pile, "sections", rule, topic, style=args.style, chosen=d in chosen,
+            calls[(d, "sections", topic)] = writer.build_request(pile, "sections", rule, topic, chosen=d in chosen,
                                                                  points=points.get(d))
     calls = {key: value for key, value in calls.items() if value}
     # the overall sentiment: one small call per docket, shown the counted stances
@@ -184,17 +175,14 @@ async def main(argv: list[str] | None = None):
     drafted = {key: writer.parse(results.get(request.key), key[1], shown, points.get(key[0]) if key[1] == "sections" else None)
                for key, (request, shown) in calls.items()}
 
-    # ---- round 2: the check ----
+    # ---- the check, in code ----
     by_id = {d: {a.argument_id: a for a in arguments[d]} for d in docket_ids}
-    checks, reworded = {}, Counter()
+    reworded = Counter()
     for key, sections in drafted.items():
         reworded[key[0]] += report_check.apply_code_check(sections, by_id[key[0]])
-        checks[key] = report_check.build_requests(sections, by_id[key[0]], rule_name(dockets[key[0]])) if args.model_check else []
-    results = await run((request for prepared in checks.values() for request, _ in prepared), "round 2, check")
-    unchecked = {key: report_check.apply_model_check(prepared, results) for key, prepared in checks.items()}
 
-    print(f"\n{'docket':26} {'args':>5} {'written':>8} {'kept':>5} {'by code':>8} {'by model':>9} {'unchecked':>10} "
-          f"{'2+ comment arguments cited':>27} {'all arguments cited':>20} {'words':>6}   style: {args.style}")
+    print(f"\n{'docket':26} {'args':>5} {'written':>8} {'kept':>5} {'removed':>8} "
+          f"{'2+ comment arguments cited':>27} {'all arguments cited':>20} {'words':>6}")
     totals = Counter()
     words = {}
     answered = {}
@@ -202,13 +190,11 @@ async def main(argv: list[str] | None = None):
         overview = drafted.get((d, "overview", ""), [])
         body = [(key[2], sections) for key, sections in drafted.items() if key[0] == d and key[1] == "sections"]
         every = report_check.all_statements(overview) + [st for _, sections in body for st in report_check.all_statements(sections)]
-        by_code = sum(1 for st in every if any(not p.startswith("not supported") for p in st.problems))
-        by_model = sum(1 for st in every if st.problems and all(p.startswith("not supported") for p in st.problems))
+        by_code = sum(1 for st in every if st.problems)
         kept = [st for st in every if not st.problems]
         cited = {i for st in kept for i in st.argument_ids}  # an argument counts as covered when it or one of its points is cited
         wide = [a for a in arguments[d] if not a.unclustered and writer.size(a) > 1]
         covered = sum(a.argument_id in cited for a in wide)
-        missing = sum(unchecked[key] for key in unchecked if key[0] == d)
         claims_by_id = {c.claim_id: c for c in claims[d]}
 
         def quote_of(argument, docket=dockets[d], claims_by_id=claims_by_id):
@@ -255,17 +241,16 @@ async def main(argv: list[str] | None = None):
         words[d] = len(report.split())
         everything = writer.ranked(arguments[d])
         covered_all = sum(a.argument_id in cited for a in everything)
-        print(f"{d:26} {len(everything):>5} {len(every):>8} {len(kept):>5} {by_code:>8} {by_model:>9} {missing:>10} "
+        print(f"{d:26} {len(everything):>5} {len(every):>8} {len(kept):>5} {by_code:>8} "
               f"{f'{covered} of {len(wide)}':>27} {f'{covered_all} of {len(everything)}':>20} {words[d]:>6}")
-        totals.update(written=len(every), kept=len(kept), by_code=by_code, by_model=by_model, covered=covered, wide=len(wide),
+        totals.update(written=len(every), kept=len(kept), by_code=by_code, covered=covered, wide=len(wide),
                       covered_all=covered_all, everything=len(everything), words=words[d])
-    print(f"{'TOTAL':26} {'':>5} {totals['written']:>8} {totals['kept']:>5} {totals['by_code']:>8} {totals['by_model']:>9} {'':>10} "
+    print(f"{'TOTAL':26} {'':>5} {totals['written']:>8} {totals['kept']:>5} {totals['by_code']:>8} "
           f"{str(totals['covered']) + ' of ' + str(totals['wide']):>27} "
           f"{str(totals['covered_all']) + ' of ' + str(totals['everything']):>20} {totals['words']:>6}")
-    print("\n'by code': statements removed for citing nothing, stating a quantity of commenters, or a number not in their sources.")
+    print("\n'removed': statements that cite nothing, state a quantity of commenters, use a number not in their sources, "
+          "or cite both sides.")
     print(f"{sum(reworded.values())} statements that began 'Commenters ...' with one comment behind them were reworded to 'A commenter ...'.")
-    print("'by model': statements the clean-context check found unsupported by the arguments they cite."
-          if args.model_check else "the model check is off (--model-check turns it on), so 'by model' and 'unchecked' are 0.")
     print("removed statements are not shown in the report; they are in the JSON file with the reason.")
     if failures:
         print(f"\nWARNING: {len(failures)} writer call(s) failed even after a retry, so parts of these reports are missing. "

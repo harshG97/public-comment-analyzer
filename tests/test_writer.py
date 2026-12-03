@@ -1,7 +1,7 @@
 from pca.llm import SONNET, Result
 from pca.schemas import Argument, Point
 from pca.steps import report_check
-from pca.steps.writer import (SENTIMENTS, Section, Statement, build_request, commenter_tags, comments_behind, describe, parse,
+from pca.steps.writer import (SENTIMENTS, Section, Statement, build_request, comments_behind, describe, parse,
                               parse_sentiment, ranked, render, render_appendix, sentiment_request)
 
 
@@ -33,12 +33,9 @@ def test_the_writer_sees_arguments_ranked_and_without_counts():
     assert request.model == SONNET and request.purpose == "writer_sections" and request.model_defaults
     assert request.user.startswith("RULE: Widget safety (X)\nTOPIC: Timing\n\nReturn the sections")
     assert "[1] Longer deadline:" in request.user and "   [1.1] Parts take months:" in request.user
-    # the selective style marks single-commenter sources; the complete style also tags them, same comment same tag
+    # single-commenter sources are marked
     assert "arrive. (one commenter)" in request.user and "made by: individual; one commenter" in request.user and "c1" not in request.user
     assert "Cover every argument that more than one commenter made." in request.user
-    complete, _ = build_request(arguments, "sections", "Widget safety (X)", "Timing", style="complete")
-    assert commenter_tags(shown) == {"k1": "c1"} and complete.system != request.system
-    assert "arrive. (one commenter, c1)" in complete.user and "made by: individual; one commenter, c1" in complete.user
     assert [a.title for a in shown] == ["Longer deadline", "Keep the exemption"]
     assert build_request([arguments[2]], "overview") is None
 
@@ -74,9 +71,6 @@ def test_code_check_catches_missing_sources_quantities_and_new_numbers():
     assert report_check.code_problems(Statement("Commenters asked to exempt some products.", [("X-1::arg::1.2", None)]), by_id) == []
     alone = report_check.code_problems(Statement("Commenters want more time, and some asked for less.", [("X-1::arg::1.2", None)]), by_id)
     assert alone == ["states a quantity of commenters ('some asked')"]
-    # a tag must not leak into the text
-    assert report_check.code_problems(Statement("A commenter (c1) said parts take months.", [("X-1::arg::1.2", 0)]), by_id) == [
-        "contains a commenter tag, which is for the writer only"]
 
 
 def test_a_plural_opening_with_one_comment_behind_it_is_reworded_not_removed():
@@ -95,26 +89,6 @@ def test_a_plural_opening_with_one_comment_behind_it_is_reworded_not_removed():
     sections = [Section("Timing", [Statement("Commenters said parts take months.", list(one)), several])]
     assert report_check.apply_code_check(sections, by_id) == 1
     assert sections[0].statements[0].text.startswith("A commenter") and sections[0].statements[0].problems == []
-
-
-def test_model_check_sees_only_the_cited_arguments_and_marks_failures():
-    arguments = make()
-    by_id = {a.argument_id: a for a in arguments}
-    sections = [Section("Timing", [Statement("A commenter said parts take months.", [("X-1::arg::1.2", 0)]),
-                                   Statement("Most commenters agree.", [("X-1::arg::1.2", None)]),
-                                   Statement("A commenter said the rule is illegal.", [("X-1::arg::1.1", None)])])]
-    report_check.apply_code_check(sections, by_id)
-    prepared = report_check.build_requests(sections, by_id, "Widget safety (X)")
-    request, chunk = prepared[0]
-    assert len(chunk) == 2  # the statement that failed the code check is not sent
-    assert "[2] A commenter said the rule is illegal." in request.user and "(a) Keep the exemption:" in request.user
-    assert request.context == "" and request.user.count("Longer deadline") == 1  # each statement gets only its own sources
-    assert "- Parts take months:" in request.user and "c1" not in request.user  # the check is not shown the tags
-    unchecked = report_check.apply_model_check(prepared, {request.key: Result(request.key, {"verdicts": [
-        {"statement": 2, "label": "not_supported", "reason": "No argument says the rule is illegal."}]})})
-    assert unchecked == 1  # statement 1 got no verdict: it is kept, and counted
-    assert sections[0].statements[0].problems == []
-    assert sections[0].statements[2].problems == ["not supported by the arguments it cites: No argument says the rule is illegal."]
 
 
 def test_the_report_fills_in_counts_and_leaves_out_what_was_removed():
