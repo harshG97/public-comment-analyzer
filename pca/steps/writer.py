@@ -29,7 +29,7 @@ from dataclasses import dataclass, field
 from pca.llm import SONNET, Request, Result
 from pca.prompts import load_prompt
 from pca.schemas import Argument
-from pca.steps.sampling import Weights, count, rounded
+from pca.steps.sampling import Weights, amount, count, rounded
 
 SECTION_ARGUMENTS = 60   # most arguments shown in one sections call; the rest appear only in the appendix
 OVERVIEW_ARGUMENTS = 15  # the overview sees this many of the most widely made arguments
@@ -95,8 +95,8 @@ def size(item) -> float:
 
 
 def short_count(item) -> str:
-    """'3', or 'about 240' when the number comes from a sample."""
-    return f"about {rounded(size(item)):,}" if getattr(item, "estimated", False) else f"{int(round(size(item))):,}"
+    """'3', or for a number from a sample 'about 240, likely 180 to 300' or 'a few hundred' (sampling.amount)."""
+    return amount(size(item), getattr(item, "estimated", False), getattr(item, "spread", None))
 
 
 def ranked(arguments: list[Argument]) -> list[Argument]:
@@ -295,7 +295,7 @@ def _labels(arguments: list[Argument]) -> dict[str, str]:
 
 def render(title: str, facts: list[tuple[str, str]], overview: list[Section], body: list[tuple[str, list[Section]]],
            arguments: list[Argument], appendix_name: str = "", after_body: list[str] | None = None,
-           sentiment: str = "", weights: Weights | None = None) -> str:
+           sentiment: str = "", weights: Weights | None = None, stance_counts: str = "") -> str:
     """The summary as markdown. Counts and labels are filled in here, never by the model.
 
     facts: (label, value) rows computed by the caller. body: (topic, sections) pairs; topic is "" for a docket that
@@ -313,7 +313,7 @@ def render(title: str, facts: list[tuple[str, str]], overview: list[Section], bo
         behind = comment_ids_behind(statement, by_id)
         n = (weights or Weights()).of(behind)
         cited = ", ".join(label[i] + (f".{k + 1}" if k is not None else "") for i, k in statement.sources if i in label)
-        return f"- {agree(statement.text, n)} *({count(n, (weights or Weights()).is_estimate(behind))}; {cited})*"
+        return f"- {agree(statement.text, n)} *({count(n, (weights or Weights()).is_estimate(behind), spread=(weights or Weights()).spread(behind))}; {cited})*"
 
     def kept(sections: list[Section]) -> list[Section]:
         return [Section(s.heading, [st for st in s.statements if not st.problems]) for s in sections
@@ -327,7 +327,8 @@ def render(title: str, facts: list[tuple[str, str]], overview: list[Section], bo
            "| | |", "|---|---|"] + [f"| {name} | {value} |" for name, value in facts] + [""]
     if sentiment:
         out += ["## Overall sentiment", "",
-                f"**{sentiment.capitalize()}.** This is a model's reading of the comments as a whole.", ""]
+                f"**{sentiment.capitalize()}.** This is a model's reading of the comments as a whole."
+                + (f" Comments by main stance: {stance_counts}." if stance_counts else ""), ""]
     if kept(overview):
         out += ["## At a glance", ""] + [line(st) for s in kept(overview) for st in s.statements] + [""]
     for topic, sections in body:
@@ -349,9 +350,11 @@ def render_appendix(title: str, arguments: list[Argument], quote_of) -> str:
            "Every argument found, most widely made first. Under each: who made it, the specific points made for it with the "
            "number of comments behind each, and a quote taken word for word from a comment.", ""]
     for argument in ranked(arguments):
-        kinds = ", ".join(f"{n} {kind}" for kind, n in sorted(argument.counts_by_group.items(), key=lambda item: -item[1]))
+        by_size = sorted(argument.counts_by_group.items(), key=lambda item: -item[1])
+        # in a sampled docket the kinds are named, most first, without numbers that would look more exact than the total
+        kinds = ", ".join(kind if argument.estimated else f"{n} {kind}" for kind, n in by_size)
         out += [f"## {label[argument.argument_id]}. {argument.title}", "",
-                f"*{argument.stance}; {count(size(argument), argument.estimated)}: {kinds}*", "",
+                f"*{argument.stance}; {count(size(argument), argument.estimated, spread=argument.spread)}: {kinds}*", "",
                 argument.text, ""]
         out += [f"- **{label[argument.argument_id]}.{k + 1} {point.title}** ({short_count(point)}): {point.text}"
                 for k, point in enumerate(argument.points)]

@@ -178,6 +178,7 @@ class Point(BaseModel):
     topic: str = ""   # the topic pile it was found in, for dockets large enough to be split
     weight: Optional[float] = None   # comments it stands for in a sampled docket; None: len(comment_ids)
     estimated: bool = False          # weight includes sampled comments, so it is an estimate
+    spread: Optional[float] = None   # standard error of that estimate (sampling.Weights.spread)
 
 
 class Argument(BaseModel):
@@ -198,6 +199,7 @@ class Argument(BaseModel):
     unclustered: bool = False              # a single claim that fitted no listed argument
     weight: Optional[float] = None         # comments it stands for in a sampled docket; None: len(comment_ids)
     estimated: bool = False                # weight includes sampled comments, so it is an estimate
+    spread: Optional[float] = None         # standard error of that estimate (sampling.Weights.spread)
 
 
 class RunEvent(BaseModel):

@@ -76,11 +76,11 @@ def test_weights_change_ranking_counts_and_the_one_commenter_mark():
     assert selected([], arguments, threshold=10) == {"X::arg::2", "X::arg::3"}
     statement = Statement("Commenters oppose the fee.", [("X::arg::2", None), ("X::arg::3", 0)])
     report = render("Fee rule", [], [], [("", [Section("Fees", [statement])])], arguments, weights=weights)
-    assert "*(about 540 comments; A1, A2.1)*" in report
+    assert "*(about 540 comments, likely 480 to 600; A1, A2.1)*" in report
     exact = render("Fee rule", [], [], [("", [Section("Fees", [Statement("x.", [("X::arg::2", None)])])])], arguments, weights=weights)
     assert "*(500 comments; A1)*" in exact                                   # a form letter is a count, not an estimate
     appendix = render_appendix("Fee rule", arguments, lambda a: None)
-    assert "*oppose; about 40 comments: 40 individual*" in appendix and "**A2.1 Point 3.0** (about 40)" in appendix
+    assert "*oppose; a few dozen comments: individual*" in appendix and "**A2.1 Point 3.0** (a few dozen)" in appendix
 
 
 def test_long_typed_comments_can_be_sampled_too():
@@ -143,3 +143,20 @@ def test_embedding_models_have_prompts_and_separate_caches(tmp_path):
     Embedder("gemma", db=tmp_path / "e.db", encode=encode).embed(["a fee"])
     Embedder("gemma", db=tmp_path / "e.db", encode=encode).embed(["a fee"])
     assert calls == [1, 1]  # each model embeds the text once; the second gemma call is served from the cache
+
+
+def test_estimates_get_a_range_or_only_their_size_when_few_sampled_comments_stand_behind_them():
+    from pca.steps.sampling import Weights, amount, count
+
+    sampled = {f"s{i}": 16.0 for i in range(40)}           # a sample of 40 short comments, each standing for 16
+    weights = Weights(dict(sampled), set(sampled))
+    many, few = [f"s{i}" for i in range(30)], ["s0", "s1", "s2"]
+    assert round(weights.spread(many), 1) == round((30 * 16 * 15) ** 0.5, 1)
+    assert weights.spread(["read in full"]) == 0
+    # 30 sampled comments: 480, give or take about 29% (1.645 x 16 x sqrt(30 x 15/16))
+    assert count(weights.of(many), True, spread=weights.spread(many)) == "about 480 comments, likely 340 to 620"
+    # 3 sampled comments: 48 could be anything from a handful to about a hundred
+    assert count(weights.of(few), True, spread=weights.spread(few)) == "a few dozen comments"
+    assert amount(weights.of(few), True, weights.spread(few)) == "a few dozen"
+    assert count(48, True) == "about 48 comments"                   # without a spread, as shown to a model
+    assert count(3, False) == "3 comments" and amount(3, False) == "3"

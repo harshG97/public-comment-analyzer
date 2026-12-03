@@ -48,6 +48,11 @@ class Weights:
     def is_estimate(self, comment_ids) -> bool:
         return any(i in self.estimated for i in comment_ids)
 
+    def spread(self, comment_ids) -> float:
+        """Standard error of of(comment_ids): each sampled comment of weight w adds w(w - 1) to the variance. With a
+        random sample of k comments that stand for w each, that is about w * sqrt(k); comments read in full add none."""
+        return sum(self.weight[i] * (self.weight[i] - 1) for i in set(comment_ids) if i in self.estimated) ** 0.5
+
 
 @dataclass
 class Plan:
@@ -217,6 +222,7 @@ def apply(arguments: list[Argument], weights: Weights, group_of: dict[str, str] 
     for argument in arguments:
         argument.weight = weights.of(argument.comment_ids)
         argument.estimated = weights.is_estimate(argument.comment_ids)
+        argument.spread = weights.spread(argument.comment_ids)
         if group_of is not None:
             counts: dict[str, float] = {}
             for comment_id in set(argument.comment_ids):
@@ -226,6 +232,7 @@ def apply(arguments: list[Argument], weights: Weights, group_of: dict[str, str] 
         for point in argument.points:
             point.weight = weights.of(point.comment_ids)
             point.estimated = weights.is_estimate(point.comment_ids)
+            point.spread = weights.spread(point.comment_ids)
 
 
 def rounded(n: float) -> int:
@@ -236,9 +243,39 @@ def rounded(n: float) -> int:
     return int(round(n, -digits))
 
 
-def count(n: float, estimated: bool, noun: str = "comment") -> str:
-    """'3 comments', '1 comment', or 'about 16,000 comments'."""
-    if estimated:
-        return f"about {rounded(n):,} {noun}s"
-    n = int(round(n))
-    return f"{n:,} {noun}{'' if n == 1 else 's'}"
+Z = 1.645          # a range that holds the true number about 90 times in 100
+ROUGH_ABOVE = 0.5  # when the range reaches further than half the estimate either way, give only its size
+
+
+def rough(n: float) -> str:
+    """The size of a number known only roughly."""
+    for limit, words in ((100, "a few dozen"), (1000, "a few hundred"), (10000, "a few thousand")):
+        if n < limit:
+            return words
+    return "tens of thousands"
+
+
+def amount(n: float, estimated: bool, spread: float | None = None) -> str:
+    """'3'; for an estimate 'about 16,000', with spread 'about 1,100, likely 900 to 1,300', or 'a few dozen' when
+    too few sampled comments stand behind it. Without spread (texts shown to a model) an estimate is 'about N'."""
+    if not estimated:
+        return f"{int(round(n)):,}"
+    if spread is None:
+        return f"about {rounded(n):,}"
+    if Z * spread > ROUGH_ABOVE * n:
+        return rough(n)
+    low, high = rounded(max(n - Z * spread, 1)), rounded(n + Z * spread)
+    if low == high:
+        return f"about {rounded(n):,}"
+    return f"about {rounded(n):,}, likely {low:,} to {high:,}"
+
+
+def count(n: float, estimated: bool, noun: str = "comment", spread: float | None = None) -> str:
+    """'3 comments', '1 comment', 'about 16,000 comments', 'about 1,100 comments, likely 900 to 1,300' or
+    'a few dozen comments'."""
+    if not estimated:
+        n = int(round(n))
+        return f"{n:,} {noun}{'' if n == 1 else 's'}"
+    words = amount(n, estimated, spread)
+    head, _, tail = words.partition(", likely")
+    return f"{head} {noun}s" + (f", likely{tail}" if tail else "")
