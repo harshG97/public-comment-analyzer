@@ -15,6 +15,7 @@ Usage, from the project root:
 
     python scripts/check_sampling.py --lists eval_mixed scale_small --seeds 10
     python scripts/check_sampling.py --lists eval_mixed scale_small --seeds 10 --strata 5    # also stratified
+    python scripts/check_sampling.py --seeds 10 --strata 5 --embed-models minilm gemma harrier   # one row per model
 """
 import argparse
 import json
@@ -65,18 +66,19 @@ def main():
     parser.add_argument("--min-pool", type=int, default=30, help="skip dockets with fewer short typed comments than this")
     parser.add_argument("--strata", type=int, default=0,
                         help="also draw stratified samples over this many embedding groups, and compare (needs .[embed])")
+    parser.add_argument("--embed-models", nargs="+", default=["minilm"],
+                        help="with --strata, the embedding models to compare: minilm, gemma, harrier (pca/embed.py)")
     args = parser.parse_args()
-    variants = [("random", 0)] + ([("stratified", args.strata)] if args.strata else [])
-    embedder = None
+    variants = [("random", 0, None)]
     if args.strata:
         from pca.embed import Embedder
-        embedder = Embedder()
+        variants += [(f"strat-{m}", args.strata, Embedder(m)) for m in args.embed_models]
 
-    print(f"{'docket':24} {'variant':10} {'cmts':>5} {'pool':>5} {'sample':>6} | {'stance error, pts':>17} {'(worst)':>8} | "
+    print(f"{'docket':24} {'variant':14} {'cmts':>5} {'pool':>5} {'sample':>6} | {'stance error, pts':>17} {'(worst)':>8} | "
           f"{'agency pts found':>16} {'kept':>6} | {'count error':>11} {'(90th pct)':>10}")
-    pooled = {name: Counter() for name, _ in variants}
-    all_errors = {name: [] for name, _ in variants}
-    all_stance = {name: [] for name, _ in variants}
+    pooled = {name: Counter() for name, _, _ in variants}
+    all_errors = {name: [] for name, _, _ in variants}
+    all_stance = {name: [] for name, _, _ in variants}
     for name in args.lists:
         for d in Path(f"configs/dockets/{name}.txt").read_text().split():
             base = Path("data/runs") / name / d
@@ -94,7 +96,7 @@ def main():
             if pool < args.min_pool:
                 continue
             size = max(args.min, round(args.share * pool))
-            for variant, strata in variants:
+            for variant, strata, embedder in variants:
                 stance_err, worst, found, errors = [], 0.0, [], []
                 for seed in range(args.seeds):
                     plan = sampling.make_plan(docket, sample_size=size, force=True, seed=f"/check{seed}",
@@ -112,16 +114,16 @@ def main():
                     errors += [abs(counts[r] - true_counts[r]) / true_counts[r] for r in counts]
                 errors.sort()
                 q90 = errors[int(0.9 * (len(errors) - 1))] if errors else 0
-                print(f"{d:24} {variant:10} {len(docket.comments):5} {pool:5} {size:6} | {statistics.mean(stance_err):17.1f} "
+                print(f"{d:24} {variant:14} {len(docket.comments):5} {pool:5} {size:6} | {statistics.mean(stance_err):17.1f} "
                       f"{worst:8.1f} | {len(true_counts):16} {100 * statistics.mean(found) / max(len(true_counts), 1):5.1f}% | "
                       f"{100 * statistics.median(errors) if errors else 0:10.0f}% {100 * q90:9.0f}%")
                 pooled[variant].update(points=len(true_counts) * args.seeds, found=sum(found))
                 all_errors[variant] += errors
                 all_stance[variant] += stance_err
     print()
-    for variant, _ in variants:
+    for variant, _, _ in variants:
         errors = sorted(all_errors[variant])
-        print(f"{variant:10} over all dockets: agency points kept {100 * pooled[variant]['found'] / max(pooled[variant]['points'], 1):.1f}%, "
+        print(f"{variant:14} over all dockets: agency points kept {100 * pooled[variant]['found'] / max(pooled[variant]['points'], 1):.1f}%, "
               f"stance error {statistics.mean(all_stance[variant]):.1f} points on average, "
               f"count error median {100 * statistics.median(errors):.0f}%, 90th percentile {100 * errors[int(0.9 * (len(errors) - 1))]:.0f}%")
     print("stance error: mean absolute difference between estimated and true shares of comments by main stance.")

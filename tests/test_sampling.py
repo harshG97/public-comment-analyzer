@@ -124,3 +124,22 @@ def test_a_stratified_plan_spreads_its_sample_over_kinds_of_comment(tmp_path):
     assert plan.strata == 2 and len(visa) >= 1 and "spread over 2 groups" in plan.describe()
     assert abs(sum(plan.weights.weight[i] for i in plan.weights.estimated) - 24) < 1e-9
     assert sampling.make_plan(docket, sample_size=6, force=True).strata == 0
+
+
+def test_embedding_models_have_prompts_and_separate_caches(tmp_path):
+    from pca.embed import Embedder, spec
+
+    assert spec("gemma").prompt.startswith("task: clustering")
+    assert spec("harrier").prompt.startswith("Instruct:")
+    assert spec("some/other-model").prompt == ""
+    assert Embedder("minilm").model == "sentence-transformers/all-MiniLM-L6-v2"  # old cache keys still match
+    calls = []
+
+    def encode(texts):
+        calls.append(len(texts))
+        return [[1.0, 0.0] for _ in texts]
+
+    Embedder("minilm", db=tmp_path / "e.db", encode=encode).embed(["a fee"])
+    Embedder("gemma", db=tmp_path / "e.db", encode=encode).embed(["a fee"])
+    Embedder("gemma", db=tmp_path / "e.db", encode=encode).embed(["a fee"])
+    assert calls == [1, 1]  # each model embeds the text once; the second gemma call is served from the cache

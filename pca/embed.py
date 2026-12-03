@@ -4,22 +4,52 @@ Used only where a mistake costs little: to choose which comments a sampled docke
 cut a very large docket into piles before points are listed. Never to decide that two comments or claims say the
 same thing: embeddings place texts by subject, and opposite positions on one subject sit close together.
 
-The model runs locally (sentence-transformers, all-MiniLM-L6-v2). It is downloaded on first use. Install with:
+The model runs locally with sentence-transformers and is downloaded on first use. Three are set up (MODELS):
+
+    minilm   all-MiniLM-L6-v2, 22M parameters, reads the first 256 word pieces. Fast; the default.
+    gemma    EmbeddingGemma 300M, with its clustering prompt. Gated: accept Google's licence on its Hugging Face
+             page, then log in once with `hf auth login`.
+    harrier  Microsoft harrier-oss-v1-0.6b, with a topic instruction. About 30 times MiniLM's size, so slower.
+
+The two larger ones read up to 1,024 tokens here (they accept more), which covers every short typed comment.
+Any other Hugging Face id also works, with no prompt. Install with:
 
     pip install -e ".[embed]"
 
-Vectors are cached in .cache/embeddings.db by model and text, so a docket is embedded once.
+Vectors are cached in .cache/embeddings.db by model, prompt and text, so a docket is embedded once per model.
 """
 from __future__ import annotations
 
 import hashlib
 import sqlite3
 from pathlib import Path
+from dataclasses import dataclass
 from typing import Callable, Sequence
 
-MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 DB = ".cache/embeddings.db"
 BATCH = 256
+
+
+@dataclass(frozen=True)
+class Spec:
+    model_id: str
+    prompt: str = ""            # put before every text, as the model was trained to expect for grouping
+    max_tokens: int | None = None
+    batch_size: int = 64
+
+
+MODELS = {
+    "minilm": Spec("sentence-transformers/all-MiniLM-L6-v2"),
+    "gemma": Spec("google/embeddinggemma-300m", prompt="task: clustering | query: ", max_tokens=1024, batch_size=16),
+    "harrier": Spec("microsoft/harrier-oss-v1-0.6b", prompt="Instruct: Identify the topic of the given text\nQuery: ",
+                    max_tokens=1024, batch_size=8),
+}
+MODEL = "minilm"
+
+
+def spec(model: str) -> Spec:
+    """A short name from MODELS, or any Hugging Face id (used with no prompt)."""
+    return MODELS.get(model) or Spec(model)
 
 
 def _key(model: str, text: str) -> str:
@@ -30,7 +60,9 @@ class Embedder:
     """encode: a function from texts to vectors, for tests. Without it the local model is loaded on first use."""
 
     def __init__(self, model: str = MODEL, db: str | Path = DB, encode: Callable[[list[str]], Sequence] | None = None):
-        self.model = model
+        self.spec = spec(model)
+        # the cache key names the model and its prompt; with no prompt it is the model id alone, as before
+        self.model = self.spec.model_id + (f"\n{self.spec.prompt}" if self.spec.prompt else "")
         self.db = Path(db)
         self._encode = encode
         self._loaded = None
@@ -49,8 +81,11 @@ class Embedder:
                 from sentence_transformers import SentenceTransformer
             except ImportError as error:  # pragma: no cover - depends on the environment
                 raise SystemExit('Embeddings need the optional packages: pip install -e ".[embed]"') from error
-            self._loaded = SentenceTransformer(self.model)
-        return self._loaded.encode(texts, batch_size=64, normalize_embeddings=True, show_progress_bar=len(texts) > 2000)
+            self._loaded = SentenceTransformer(self.spec.model_id)
+            if self.spec.max_tokens:
+                self._loaded.max_seq_length = self.spec.max_tokens
+        return self._loaded.encode(texts, prompt=self.spec.prompt or None, batch_size=self.spec.batch_size,
+                                   normalize_embeddings=True, show_progress_bar=len(texts) > 500)
 
     def embed(self, texts: list[str]):
         """One unit-length row per text, in order."""
