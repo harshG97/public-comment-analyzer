@@ -1,8 +1,8 @@
 from pca.llm import SONNET, Result
 from pca.schemas import Argument, Point
 from pca.steps import report_check
-from pca.steps.writer import (Section, Statement, build_request, commenter_tags, comments_behind, describe, parse, ranked,
-                              render, render_appendix)
+from pca.steps.writer import (SENTIMENTS, Section, Statement, build_request, commenter_tags, comments_behind, describe, parse,
+                              parse_sentiment, ranked, render, render_appendix, sentiment_request)
 
 
 def argument(n, title, text, comments, stance="oppose", groups=None, points=(), unclustered=False):
@@ -117,7 +117,7 @@ def test_model_check_sees_only_the_cited_arguments_and_marks_failures():
     assert sections[0].statements[2].problems == ["not supported by the arguments it cites: No argument says the rule is illegal."]
 
 
-def test_the_report_fills_in_counts_and_lists_what_was_removed():
+def test_the_report_fills_in_counts_and_leaves_out_what_was_removed():
     arguments = make()
     by_id = {a.argument_id: a for a in arguments}
     good = Statement("Commenters asked for a longer deadline, and one group wants the exemption kept.",
@@ -132,8 +132,24 @@ def test_the_report_fills_in_counts_and_lists_what_was_removed():
     assert "## At a glance" in report and "[report_arguments.md](report_arguments.md)" in report
     assert "*(3 comments; A1, A2)*" in report and "## Timing" in report and "## Arguments" not in report
     assert "A commenter said parts take months to arrive. *(1 comment; A1.1)*" in report
-    assert report.count("Most commenters agree.") == 1 and "Removed: states a quantity of commenters" in report
+    assert "Most commenters agree." not in report and "removed" not in report.lower()  # dropped without a section of its own
+    assert "Overall sentiment" not in report
+    with_mood = render("Widget safety", [], [Section("", [good])], [], arguments, sentiment="in favour", stance_counts="2 modify, 1 support")
+    assert ("## Overall sentiment\n\n**In favour.** This is a model's reading of the comments as a whole. "
+            "Counted from the data, comments by main stance: 2 modify, 1 support.\n\n## At a glance") in with_mood
     appendix = render_appendix("Widget safety", arguments, lambda a: ("We need more time.", "k1"))
     assert "## A1. Longer deadline" in appendix and "*modify; 3 comments: 2 industry, 1 individual*" in appendix
     assert "- **A1.1 Parts take months** (1): Replacement parts take months to arrive." in appendix
     assert '> "We need more time." (k1)' in appendix and "## Claims that fitted no argument" in appendix
+
+
+def test_the_sentiment_call_sees_counts_and_returns_one_of_three_labels():
+    arguments = make()
+    request = sentiment_request(arguments, "2 modify, 1 support", "Widget safety (X)")
+    assert request.purpose == "writer_sentiment" and request.schema["properties"]["sentiment"]["enum"] == SENTIMENTS
+    assert request.user.startswith("RULE: Widget safety (X)\nCOMMENTS BY MAIN STANCE: 2 modify, 1 support\n\nARGUMENTS")
+    assert "[1] (modify; 3 comments) Longer deadline:" in request.user and "[2] (support; 1 comment) Keep the exemption:" in request.user
+    assert "A stray claim" not in request.user and sentiment_request([arguments[2]], "") is None
+    assert parse_sentiment(Result(key="k", data={"sentiment": "against", "reason": " Most  oppose. "})) == ("against", "Most oppose.")
+    assert parse_sentiment(Result(key="k", data={"sentiment": "mixed", "reason": ""})) is None
+    assert parse_sentiment(None) is None and parse_sentiment(Result(key="k", data=None, error="x")) is None

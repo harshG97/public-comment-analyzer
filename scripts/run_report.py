@@ -1,6 +1,6 @@
 """Write the summary report for each docket from its arguments, and check it.
 
-Two rounds. The writer drafts an overview and the sections; then a check with
+Two rounds. The writer drafts an overview and the sections, and a small call labels the overall sentiment; then a check with
 a clean context compares every statement with the arguments it cites. Code
 adds all counts and removes statements that fail either check.
 
@@ -116,12 +116,19 @@ async def main():
             pile = [a for a in arguments[d] if a.topic == topic]
             calls[(d, "sections", topic)] = writer.build_request(pile, "sections", rule, topic, style=args.style)
     calls = {key: value for key, value in calls.items() if value}
+    # the overall sentiment: one small call per docket, shown the counted stances
+    facts = {d: facts_for(dockets[d], claims[d], arguments[d]) for d in docket_ids}
+    stances = {d: dict(facts[d])["Comments by main stance"] for d in docket_ids}
+    moods = {d: writer.sentiment_request(arguments[d], stances[d], rule_name(dockets[d])) for d in docket_ids}
+    moods = {d: request for d, request in moods.items() if request}
+    first_round = [request for request, _ in calls.values()] + list(moods.values())
     print(f"bucket '{args.bucket}' has ${llm.remaining():.2f} left")
     if args.dry_run:
-        print(f"round 1 would be {len(calls)} calls, projected "
-              f"${llm.projected_cost([request for request, _ in calls.values()], batch=batch):.2f} ({args.mode})")
+        print(f"round 1 would be {len(first_round)} calls, projected "
+              f"${llm.projected_cost(first_round, batch=batch):.2f} ({args.mode})")
         return
-    results = await run((request for request, _ in calls.values()), "round 1, write")
+    results = await run(first_round, "round 1, write")
+    sentiment = {d: writer.parse_sentiment(results.get(request.key)) for d, request in moods.items()}
     drafted = {key: writer.parse(results.get(request.key), key[1], shown) for key, (request, shown) in calls.items()}
 
     # ---- round 2: the check ----
@@ -160,7 +167,7 @@ async def main():
             return (text[:500] + ("..." if len(text) > 500 else ""), claim.comment_id)
 
         title = dockets[d].title or d
-        facts = facts_for(dockets[d], claims[d], arguments[d])
+        facts_here = list(facts[d])
         reference_path, matches_path = Path(args.reference) / f"{d}.jsonl", base / d / "matches.jsonl"
         after_body = []
         if not args.no_agency and reference_path.exists() and matches_path.exists():
@@ -169,11 +176,16 @@ async def main():
             after_body = agency.render_summary(answers, arguments[d], f"report_agency{suffix}.md")
             (base / d / f"report_agency{suffix}.md").write_text(agency.render_detail(title, answers, arguments[d]), encoding="utf-8")
             answered[d] = agency.stats(answers, arguments[d])
-            facts.append(("Final rule", "Published. What the agency answered is at the end of this summary"))
+            facts_here.append(("Final rule", "Published. What the agency answered is at the end of this summary"))
         else:
             why = "Left out of this run" if args.no_agency else "Not in the data"
-            facts.append(("Final rule", f"{why}. This summary covers the comments only"))
-        report = writer.render(title, facts, overview, body, arguments[d], f"report_arguments{suffix}.md", after_body)
+            facts_here.append(("Final rule", f"{why}. This summary covers the comments only"))
+        mood = sentiment.get(d)
+        report = writer.render(title, facts_here, overview, body, arguments[d], f"report_arguments{suffix}.md", after_body,
+                               sentiment=mood[0] if mood else "", stance_counts=stances[d])
+        (base / d / f"sentiment{suffix}.json").write_text(json.dumps(
+            {"sentiment": mood[0] if mood else None, "reason": mood[1] if mood else None, "stance_counts": stances[d]}, indent=1),
+            encoding="utf-8")
         (base / d / f"report_{args.style}{suffix}.md").write_text(report, encoding="utf-8")
         (base / d / f"report_arguments{suffix}.md").write_text(writer.render_appendix(title, arguments[d], quote_of), encoding="utf-8")
         (base / d / f"report_{args.style}{suffix}.json").write_text(json.dumps([
@@ -195,6 +207,10 @@ async def main():
     print("\n'by code': statements removed for citing nothing, stating a quantity of commenters, or a number not in their sources.")
     print(f"{sum(reworded.values())} statements that began 'Commenters ...' with one comment behind them were reworded to 'A commenter ...'.")
     print("'by model': statements the clean-context check found unsupported by the arguments they cite.")
+    print("removed statements are not shown in the report; they are in the JSON file with the reason.")
+    print("\noverall sentiment (the model's label; the counts are from the data):")
+    for d in docket_ids:
+        print(f"  {d:26} {(sentiment.get(d) or ('no label',))[0]:10} {stances[d]}")
     print(f"wrote report_{args.style}{suffix}.md, report_{args.style}{suffix}.json and report_arguments{suffix}.md "
           f"in each docket folder under {base}/")
     if answered:

@@ -14,6 +14,10 @@ whole small docket) and returns headed sections of statements. "overview"
 sees the most widely made arguments in the docket and returns a few opening
 statements. Both use the same prompt and the same statement format.
 
+A third, small call judges the overall sentiment of the comments: in favour,
+neutral or against. The label is the model's; the counts printed beside it are
+computed from the data.
+
 Everything here is pure: build requests, read results, render. The checks on
 what the model wrote are in report_check.py.
 """
@@ -126,6 +130,39 @@ def listing(arguments: list[Argument], with_tags: bool = False) -> str:
     return "\n".join(f"[{number}] {describe(argument, number, tags=tags)}" for number, argument in enumerate(arguments, start=1))
 
 
+SENTIMENTS = ["in favour", "neutral", "against"]
+_SENTIMENT = {"type": "object",
+              "properties": {"sentiment": {"type": "string", "enum": SENTIMENTS}, "reason": {"type": "string"}},
+              "required": ["sentiment", "reason"], "additionalProperties": False}
+
+
+def sentiment_request(arguments: list[Argument], stance_counts: str, rule: str = "", model: str = SONNET) -> Request | None:
+    """A call that labels the overall sentiment. Unlike the writer, it is shown counts: it writes no statement."""
+    shown = ranked(arguments)[:OVERVIEW_ARGUMENTS]
+    if not shown:
+        return None
+    lines = [f"[{n}] ({a.stance}; {len(a.comment_ids)} comment{'s' if len(a.comment_ids) != 1 else ''}) {a.title}: {a.text}"
+             for n, a in enumerate(shown, start=1)]
+    return Request(
+        model=model,
+        system=load_prompt("sentiment"),
+        user=((f"RULE: {rule}\n" if rule else "") + f"COMMENTS BY MAIN STANCE: {stance_counts}\n\n"
+              "ARGUMENTS, most widely made first\n" + "\n".join(lines)),
+        schema=_SENTIMENT,
+        purpose="writer_sentiment",
+        max_tokens=16000,
+        model_defaults=True,
+        expected_output_tokens=150,
+    )
+
+
+def parse_sentiment(result: Result | None) -> tuple[str, str] | None:
+    """(label, reason), or None when the call failed or returned something else."""
+    if result is None or not result.ok or result.data.get("sentiment") not in SENTIMENTS:
+        return None
+    return result.data["sentiment"], " ".join((result.data.get("reason") or "").split())
+
+
 def build_request(arguments: list[Argument], kind: str, rule: str = "", topic: str = "",
                   model: str = SONNET, style: str = "selective") -> tuple[Request, list[Argument]] | None:
     """A writer call and the arguments it shows, in the order they are numbered. None when there is nothing to write about."""
@@ -216,12 +253,16 @@ def _labels(arguments: list[Argument]) -> dict[str, str]:
 
 
 def render(title: str, facts: list[tuple[str, str]], overview: list[Section], body: list[tuple[str, list[Section]]],
-           arguments: list[Argument], appendix_name: str = "", after_body: list[str] | None = None) -> str:
+           arguments: list[Argument], appendix_name: str = "", after_body: list[str] | None = None,
+           sentiment: str = "", stance_counts: str = "") -> str:
     """The summary as markdown. Counts and labels are filled in here, never by the model.
 
     facts: (label, value) rows computed by the caller. body: (topic, sections) pairs; topic is "" for a docket that
     was not split. appendix_name: the file that lists every argument, linked from the header. after_body: ready-made
-    lines placed after the sections, such as what the agency answered.
+    lines placed after the sections, such as what the agency answered. sentiment: the model's label for the comments
+    as a whole, shown before the overview with stance_counts, the counted stances, beside it.
+
+    Statements that failed a check are left out without a trace here; they stay in the report's JSON file.
     """
     label = _labels(arguments)
     by_id = {a.argument_id: a for a in arguments}
@@ -241,6 +282,10 @@ def render(title: str, facts: list[tuple[str, str]], overview: list[Section], bo
            "how many comments made at least one of the cited arguments (A1) or points (A1.2), counted from the data. "
            f"Every argument, with its points and a quote from a comment, is listed{where}.", "",
            "| | |", "|---|---|"] + [f"| {name} | {value} |" for name, value in facts] + [""]
+    if sentiment:
+        counted = f" Counted from the data, comments by main stance: {stance_counts}." if stance_counts else ""
+        out += ["## Overall sentiment", "",
+                f"**{sentiment.capitalize()}.** This is a model's reading of the comments as a whole.{counted}", ""]
     if kept(overview):
         out += ["## At a glance", ""] + [line(st) for s in kept(overview) for st in s.statements] + [""]
     for topic, sections in body:
@@ -252,11 +297,6 @@ def render(title: str, facts: list[tuple[str, str]], overview: list[Section], bo
         for section in sections:
             out += [f"{'###' if topic else '##'} {section.heading or 'Other comments'}", ""] + [line(st) for st in section.statements] + [""]
     out += list(after_body or [])
-    removed = [st for _, sections in [("", overview), *body] for s in sections for st in s.statements if st.problems]
-    if removed:
-        out += ["## Statements removed by the check", "",
-                "The writer produced these, and they were taken out because they failed a check.", ""]
-        out += [f"- \"{st.text}\" Removed: {'; '.join(st.problems)}." for st in removed] + [""]
     return "\n".join(out)
 
 
