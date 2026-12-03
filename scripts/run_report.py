@@ -141,37 +141,41 @@ async def main(argv: list[str] | None = None):
     # ---- which arguments and points the sections cover (selective style) ----
     # Widely made ones always; for a finished rule also those the agency answered. Chosen in code, so the same docket
     # gives the same choice on every run.
-    answers, chosen, points, bar = {}, {}, {}, {}
+    answers, chosen, points, bar, floor = {}, {}, {}, {}, {}
     for d in docket_ids:
         reference_path, matches_path = Path(args.reference) / f"{d}.jsonl", base / d / "matches.jsonl"
         if not args.no_agency and reference_path.exists() and matches_path.exists():
             answers[d] = agency.build(scored([ReferenceClaim(**row) for row in read_jsonl(reference_path)]),
                                       [Match(**row) for row in read_jsonl(matches_path)], arguments[d], dockets[d].final_rules)
         bar[d] = agency.many(len(dockets[d].comments))  # "widely made" rises with the size of the docket
-        chosen[d] = agency.selected(answers.get(d, []), arguments[d], bar[d])
-        points[d] = agency.selected_points(answers.get(d, []), arguments[d], bar[d])
+        floor[d] = agency.answered_floor(len(dockets[d].comments))  # 1 below 200 comments
+        chosen[d] = agency.selected(answers.get(d, []), arguments[d], bar[d], floor[d])
+        points[d] = agency.selected_points(answers.get(d, []), arguments[d], bar[d], floor[d])
 
     # ---- round 1: the writer ----
-    # (docket, kind, topic, part...) -> (request, arguments shown, points listed). A topic with more chosen points than
-    # one call can answer is written in parts (writer.section_parts)
+    # (docket, kind, topic, part...) -> (request, arguments shown, points listed, heading in the report). A topic with more
+    # chosen points than one call can answer is written in parts (writer.section_parts). A part that holds one argument
+    # on its own goes under that argument's title, so the parts of one large argument read as one block
     calls = {}
     for d in docket_ids:
         rule = rule_name(dockets[d])
         made = writer.build_request(arguments[d], "overview", rule)
         if made:
-            calls[(d, "overview", "")] = (*made, None)
+            calls[(d, "overview", "")] = (*made, None, "")
         for topic in dict.fromkeys(a.topic for a in writer.ranked(arguments[d])):
             pile = [a for a in arguments[d] if a.topic == topic and (d not in chosen or a.argument_id in chosen[d])]
-            for part, (shown, listed) in enumerate(writer.section_parts(pile, points.get(d))):
+            parts = writer.section_parts(pile, points.get(d))
+            for part, (shown, listed) in enumerate(parts):
                 made = writer.build_request(shown, "sections", rule, topic, chosen=d in chosen, points=listed)
+                heading = shown[0].title if len(parts) > 1 and len(shown) == 1 and not topic else topic
                 if made:
-                    calls[(d, "sections", topic, part)] = (*made, listed)
+                    calls[(d, "sections", topic, part)] = (*made, listed, heading)
     # the overall sentiment: one small call per docket, shown the counted stances
     facts = {d: facts_for(dockets[d], claims[d], arguments[d], plans.get(d)) for d in docket_ids}
     stances = {d: dict(facts[d])["Comments by main stance"] for d in docket_ids}
     moods = {d: writer.sentiment_request(arguments[d], stances[d], rule_name(dockets[d])) for d in docket_ids}
     moods = {d: request for d, request in moods.items() if request}
-    first_round = [request for request, _, _ in calls.values()] + list(moods.values())
+    first_round = [request for request, *_ in calls.values()] + list(moods.values())
     print(f"bucket '{args.bucket}' has ${llm.remaining():.2f} left")
     if args.dry_run:
         print(f"round 1 would be {len(first_round)} calls, projected "
@@ -182,26 +186,26 @@ async def main(argv: list[str] | None = None):
     ok = lambda request: bool(results.get(request.key) and results[request.key].ok)  # noqa: E731
     for depth in range(2):
         again, replaced = {}, {}
-        for key, (request, shown, listed) in calls.items():
+        for key, (request, shown, listed, heading) in calls.items():
             halves = writer.halve_part(shown, listed) if key[1] == "sections" and not ok(request) else []
             parts = {}
             for i, (part_shown, part_listed) in enumerate(halves):
                 made = writer.build_request(part_shown, "sections", rule_name(dockets[key[0]]), key[2], chosen=key[0] in chosen,
                                             points=part_listed)
                 if made:
-                    parts[key + (i,)] = (*made, part_listed)
+                    parts[key + (i,)] = (*made, part_listed, heading)
             again.update(parts)
-            replaced.update(parts if parts else {key: (request, shown, listed)})
+            replaced.update(parts if parts else {key: (request, shown, listed, heading)})
         if not again:
             break
-        results.update(await run([request for request, _, _ in again.values()],
+        results.update(await run([request for request, *_ in again.values()],
                                  f"round 1, write {len(again)} halves of sections that failed", record=False))
         calls = replaced
     failures.extend(("round 1, write", request.purpose)
-                    for request in [r for r, _, _ in calls.values()] + list(moods.values()) if not ok(request))
+                    for request in [r for r, *_ in calls.values()] + list(moods.values()) if not ok(request))
     sentiment = {d: writer.parse_sentiment(results.get(request.key)) for d, request in moods.items()}
     drafted = {key: writer.parse(results.get(request.key), key[1], shown, listed if key[1] == "sections" else None)
-               for key, (request, shown, listed) in calls.items()}
+               for key, (request, shown, listed, _) in calls.items()}
 
     # ---- the check, in code ----
     by_id = {d: {a.argument_id: a for a in arguments[d]} for d in docket_ids}
@@ -216,13 +220,14 @@ async def main(argv: list[str] | None = None):
     answered = {}
     for d in docket_ids:
         overview = drafted.get((d, "overview", ""), [])
-        body = []  # (topic, sections), the parts of one topic under one heading
+        body = []  # (heading, sections): the parts of one topic, or of one large argument, under one heading
         for key, sections in drafted.items():
             if key[0] == d and key[1] == "sections":
-                if body and body[-1][0] == key[2]:
-                    body[-1] = (key[2], body[-1][1] + sections)
+                heading = calls[key][3]
+                if body and body[-1][0] == heading:
+                    body[-1] = (heading, body[-1][1] + sections)
                 else:
-                    body.append((key[2], sections))
+                    body.append((heading, sections))
         every = report_check.all_statements(overview) + [st for _, sections in body for st in report_check.all_statements(sections)]
         by_code = sum(1 for st in every if st.problems)
         kept = [st for st in every if not st.problems]
@@ -251,7 +256,9 @@ async def main(argv: list[str] | None = None):
                            "points_listed": sum(len(points[d][a.argument_id]) for a in in_chosen),
                            "points": sum(len(a.points) for a in in_chosen)}
             facts_here.append(("Final rule", f"Published. The sections below cover the arguments and points made in at least {bar[d]:,} "
-                               "comments, and those the agency answered. What the agency answered is at the end"))
+                               "comments, and those the agency answered"
+                               + (f" that at least {floor[d]:,} comments made" if floor[d] > 1 else "")
+                               + ". What the agency answered is at the end"))
         else:
             why = "Left out of this run" if args.no_agency else "Not in the data"
             covers = (f" The sections below cover the arguments and points made in at least {bar[d]:,} comments; "

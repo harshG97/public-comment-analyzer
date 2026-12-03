@@ -138,3 +138,13 @@ def test_widely_made_rises_with_the_size_of_the_docket():
     assert agency.selected([], arguments, 3) == {"X-1::arg::1"}
     text = "\n".join(agency.render_summary(answers, arguments, "report_agency.md", 3))
     assert "Points made in at least 3 comments" in text and "A1.1 Thirty days" in text and "A2.1 Small firms" not in text
+
+
+def test_answered_arguments_and_points_need_one_percent_of_comments_in_a_large_docket():
+    assert [agency.answered_floor(n) for n in (8, 140, 199, 200, 21_947)] == [1, 1, 1, 2, 219]
+    arguments, references, matches, rules = make()
+    answers = agency.build(references, matches, arguments, rules)
+    # with a floor of 3, argument 2 (two comments, answered) and point 1.2 (one comment, answered) drop out
+    assert agency.selected(answers, arguments, 3, floor=3) == {"X-1::arg::1"}
+    assert agency.selected_points(answers, arguments, 3, floor=3)["X-1::arg::1"] == {0}
+    assert agency.selected(answers, arguments, 3, floor=1) == agency.selected(answers, arguments, 3)  # floor 1: as before

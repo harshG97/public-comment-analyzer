@@ -32,9 +32,19 @@ MANY_SHARE = 0.05    # and at least this share of the comments read, so the bar 
 ACCEPTED_SHOWN = 15  # rows shown in the summary; the rest are in the detail file
 REJECTED_SHOWN = 10
 
+ANSWERED_SHARE = 0.01  # an answered argument or point is covered only if at least this share of comments made it
+
+
 def many(comments: int) -> int:
     """How many comments make an argument or point widely made in a docket with this many comments: 2 up to 40, 7 for 140."""
     return max(MANY, math.ceil(MANY_SHARE * comments))
+
+
+def answered_floor(comments: int) -> int:
+    """How many comments must make an answered argument or point for the summary to cover it: 1, so every answered one,
+    below 200 comments; 219 for the 21,947 of ICEB-2025-0001, where the agency answered 623 points and covering all of
+    them made a report of 18,000 words (EXPERIMENTS.md, entry 41). Every answer is still in the agency section."""
+    return max(1, int(ANSWERED_SHARE * comments))
 
 
 Source = tuple[str, int | None]  # (argument_id, k) for the k-th point of an argument, counting from 0; None for no point
@@ -160,17 +170,21 @@ def stats(answers: list[Answer], arguments: list[Argument], threshold: int = MAN
     }
 
 
-def selected(answers: list[Answer], arguments: list[Argument], threshold: int = MANY) -> set[str]:
-    """The arguments a finished rule's summary covers: made in at least threshold comments, or answered by the agency."""
+def selected(answers: list[Answer], arguments: list[Argument], threshold: int = MANY, floor: int = 1) -> set[str]:
+    """The arguments a finished rule's summary covers: made in at least threshold comments, or answered by the agency
+    and made in at least floor comments."""
     answered = {source[0] for answer in answers for source in answer.sources}
-    return {a.argument_id for a in ranked(arguments) if size(a) >= threshold or a.argument_id in answered}
+    return {a.argument_id for a in ranked(arguments)
+            if size(a) >= threshold or (a.argument_id in answered and size(a) >= floor)}
 
 
-def selected_points(answers: list[Answer], arguments: list[Argument], threshold: int = MANY) -> dict[str, set[int]]:
-    """For each argument, the points a finished rule's summary covers: made in at least threshold comments, or answered."""
+def selected_points(answers: list[Answer], arguments: list[Argument], threshold: int = MANY,
+                    floor: int = 1) -> dict[str, set[int]]:
+    """For each argument, the points a finished rule's summary covers: made in at least threshold comments, or answered
+    and made in at least floor comments."""
     answered = {source for answer in answers for source in answer.sources}
     return {a.argument_id: {k for k, point in enumerate(a.points)
-                            if size(point) >= threshold or (a.argument_id, k) in answered}
+                            if size(point) >= threshold or ((a.argument_id, k) in answered and size(point) >= floor)}
             for a in ranked(arguments)}
 
 
