@@ -473,6 +473,21 @@ One statement removed in all eight reports (a quantity word). Cost of both runs 
 - **Second problem.** At 1,714 claims the EPA docket was split into 13 topics of about 150 claims, which gave 638 points and 263 arguments, far more fragmented than the unsplit dockets.
 - **Fixes made.** Every failed call is retried once with 21,000 output tokens (still under the limit for live calls); calls that fail twice are reported at the end of the run with a warning that the result is incomplete. Round 6 joins at most 100 arguments per call. `run_cluster.py` records which claims and settings each arguments file was built from, and `run_docket.py` reuses the arguments when they match and nothing failed (`--recluster` forces a new clustering), so a second report on the same docket refers to the same arguments. Split dockets are now cut into piles of about 1,000 claims instead of 150 (Harsh, 3 December), as entries 33 and 34 favoured; this changes only dockets over 1,100 claims. Cost of the runs: about $1.
 
+### 36. Stratified sampling, and three embedding models
+
+- **Run.** `check_sampling.py --lists eval_mixed scale_small --seeds 10 --strata 5 --embed-models minilm gemma harrier`. Random sampling of short typed comments against samples stratified over 5 k-means groups, with groups from three local models: all-MiniLM-L6-v2 (22M parameters, first 256 word pieces), EmbeddingGemma 300M (clustering prompt, 1,024 tokens) and harrier-oss-v1-0.6b (topic instruction, 1,024 tokens). Five dockets with at least 30 short typed comments; 30% of each pool sampled (15 to 34 comments). No API cost.
+- **Result.**
+
+| Variant | Agency points kept | Stance error, points | Count error, 90th percentile | Hawk: points kept |
+|---|---|---|---|---|
+| random | 93.6% | 3.6 | 45% | 61.9% |
+| stratified, MiniLM | 94.0% | 3.4 | 50% | 68.4% |
+| stratified, Gemma | 93.9% | 3.6 | 42% | 63.5% |
+| stratified, Harrier | 93.5% | 3.4 | 40% | 63.0% |
+
+- **Reading it.** No variant is clearly better. The overall differences are a fraction of a point, and per docket they go both ways. The one sizeable gain, MiniLM on the hawk docket (+6.5 points of agency points kept), is not repeated by the two stronger models, which suggests luck in 10 seeds rather than better groups. A better model did not give better strata. One likely reason: with samples of 15 to 34 comments, 5 groups leave only a few comments per group, so stratifying changes little. The real setting samples 1,000, where groups have more room to matter, but no docket that large has been read in full to test against.
+- **Decision.** Pending. Random sampling stays the default; stratifying is kept as an option.
+
 ## Choices made without an experiment
 
 | Choice | Why | Open risk |
