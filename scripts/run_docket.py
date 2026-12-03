@@ -95,6 +95,10 @@ async def main():
                         help="sample a docket whose full reading would cost more than this, in dollars at batch prices")
     parser.add_argument("--sample", type=int, default=sampling.SAMPLE_SIZE, help="short typed comments read in a sampled docket")
     parser.add_argument("--force-sample", action="store_true", help="sample even under the threshold, to test sampling")
+    parser.add_argument("--strata", type=int, default=0,
+                        help="in a sampled docket, spread each sample over this many groups of similar comments, grouped by "
+                             "embedding with --embed-model (entry 39: Gemma with 10 groups made the largest counts about a "
+                             "third more precise). 0, the default: a simple random sample, no embeddings needed")
     parser.add_argument("--long-sample", type=int, default=None,
                         help="in a sampled docket, read only a random this many long typed comments (default: all of them)")
     parser.add_argument("--topic-size", type=int, default=cluster.TOPIC_SIZE, help="passed to run_cluster.py")
@@ -108,7 +112,8 @@ async def main():
     parser.add_argument("--max-topics", type=int, default=25, help="passed to run_cluster.py")
     parser.add_argument("--piles", choices=["topics", "embed"], default="topics",
                         help="how a docket over 1,100 claims is split before clustering; passed to run_cluster.py")
-    parser.add_argument("--embed-model", default="minilm", help="with --piles embed; passed to run_cluster.py")
+    parser.add_argument("--embed-model", default="minilm",
+                        help="the embedding model for --strata and --piles embed: minilm, gemma or harrier (pca/embed.py)")
     args = parser.parse_args()
     if args.name in EVALUATION_LISTS:
         raise SystemExit(f"'{args.name}' is an evaluation list in configs/dockets/. Its folder holds evaluation results "
@@ -138,10 +143,15 @@ async def main():
     dockets = {d: load_labelled_docket(d) for d in docket_ids}
     finished = {d for d, docket in dockets.items() if not args.open and agency_points.eligible_rules(docket)}
     plans = {}
+    embedder = None
+    if args.strata:
+        from pca.embed import Embedder
+        embedder = Embedder(args.embed_model)  # loaded only if a docket is sampled; vectors are cached
     for d, docket in dockets.items():
         state = "finished rule" if d in finished else ("open rule (--open)" if args.open else "open rule (no final rule found)")
         print(f"{d}: {len(docket.comments)} comments, {len(docket.unreadable_comments)} unreadable; {state}")
-        plans[d] = sampling.make_plan(docket, args.threshold, args.sample, args.force_sample, long_sample=args.long_sample)
+        plans[d] = sampling.make_plan(docket, args.threshold, args.sample, args.force_sample, long_sample=args.long_sample,
+                                      strata=args.strata, embedder=embedder)
         plan = plans[d]
         if args.limit and args.limit < len(plan.read):
             keep = set(random.Random(f"{d}/limit{args.limit}").sample(plan.read, args.limit))
