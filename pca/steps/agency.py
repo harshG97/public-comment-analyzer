@@ -1,9 +1,15 @@
-"""For a finished rule: link what the agency answered to the arguments in the summary.
+"""For a finished rule: link what the agency answered to the points commenters made.
 
 No model is called here. The inputs are the agency's own account of the comments, taken from the final rule
-(Reference A, scripts/build_reference.py), and the judge's matches between those points and the readers' claims
+(Reference A, scripts/build_reference.py), and the judge's matches between those agency points and the readers' claims
 (matches.jsonl, scripts/run_eval.py). The agency's text never reaches the writer, so the summary of the comments
 is the same whether or not a final rule exists.
+
+Answers are linked at the level of a point (A3.2), not a whole argument: a widely made argument usually gets several
+answers, some accepting one of its points and some rejecting another.
+
+The summary shows two short lists: the points the agency accepted, and the most widely made points it did not accept.
+The full record goes to a separate file.
 """
 from collections import Counter
 from dataclasses import dataclass, field
@@ -14,7 +20,13 @@ from pca.steps.writer import _labels, ranked
 # How the agency's reply is described. The label is a model's reading (reference extractor) and is not hand-checked.
 DISPOSITION = {"accepted": "accepted", "partly_accepted": "accepted in part", "rejected": "not accepted",
                "noted": "noted without change", "unclear": "unclear"}
+ACCEPTED = ("accepted", "partly_accepted")
 QUOTE_CHARS = 400
+MANY = 2             # "widely made": a point made in at least this many comments
+ACCEPTED_SHOWN = 15  # rows shown in the summary; the rest are in the detail file
+REJECTED_SHOWN = 10
+
+Source = tuple[str, int | None]  # (argument_id, k) for the k-th point of an argument, counting from 0; None for no point
 
 
 @dataclass
@@ -24,21 +36,50 @@ class Answer:
     document_id: str
     disposition: str
     response: str  # the agency's reply, in its own words
-    # The points the agency says commenters made: (one-line restatement, arguments the judge matched to it).
-    points: list[tuple[str, list[str]]] = field(default_factory=list)
+    # The points the agency says commenters made: (one-line restatement, commenters' points the judge matched to it).
+    points: list[tuple[str, list[Source]]] = field(default_factory=list)
 
     @property
-    def argument_ids(self) -> list[str]:
-        return list(dict.fromkeys(i for _, ids in self.points for i in ids))
+    def sources(self) -> list[Source]:
+        return list(dict.fromkeys(source for _, sources in self.points for source in sources))
+
+
+@dataclass
+class Row:
+    """One commenters' point and how the agency answered it."""
+
+    source: Source
+    label: str      # "A3.2 Parts take months"
+    comments: int
+    kinds: Counter  # disposition -> number of agency passages
+
+    @property
+    def accepted(self) -> bool:
+        return any(self.kinds[kind] for kind in ACCEPTED)
+
+    @property
+    def rejected(self) -> bool:
+        return not self.accepted and self.kinds["rejected"] > 0
+
+    @property
+    def answer(self) -> str:
+        total = sum(self.kinds.values())
+        return ", ".join(DISPOSITION.get(kind, "unclear") + ("" if total == 1 else f" ({n})") for kind, n in self.kinds.most_common())
 
 
 def build(references: list[ReferenceClaim], matches, arguments: list[Argument], rules: list[RuleDocument]) -> list[Answer]:
     """One Answer per passage of the final rule, in the rule's order.
 
-    references: the agency points that were judged. matches: judge.Match objects for them. A point is matched to an
-    argument when a claim the judge called the same sits in that argument.
+    references: the agency points that were judged. matches: judge.Match objects for them. An agency point is matched
+    to a commenters' point when a claim the judge called the same sits in that point.
     """
-    argument_of = {c: a.argument_id for a in arguments if not a.unclustered for c in a.claim_ids}
+    source_of: dict[str, Source] = {}
+    for argument in arguments:
+        if argument.unclustered:
+            continue
+        source_of.update({claim_id: (argument.argument_id, None) for claim_id in argument.claim_ids})
+        for k, point in enumerate(argument.points):
+            source_of.update({claim_id: (argument.argument_id, k) for claim_id in point.claim_ids})
     rank = {a.argument_id: n for n, a in enumerate(ranked(arguments))}
     match_of = {m.reference_id: m for m in matches if m.judged}
     text_of = {rule.document_id: {s.idx: s.text for s in rule.sentences} for rule in rules}
@@ -50,8 +91,9 @@ def build(references: list[ReferenceClaim], matches, arguments: list[Argument], 
             response = " ".join(sentences[i] for i in reference.response_sentence_ids if i in sentences)
             passages[key] = Answer(reference.document_id or "", reference.disposition or "unclear", " ".join(response.split()))
         match = match_of.get(reference.claim_id)
-        found = {argument_of[c] for c in (match.same if match else []) if c in argument_of}
-        passages[key].points.append((reference.summary or reference.text, sorted(found, key=rank.get)))
+        found = {source_of[c] for c in (match.same if match else []) if c in source_of}
+        ordered = sorted(found, key=lambda source: (rank[source[0]], -1 if source[1] is None else source[1]))
+        passages[key].points.append((reference.summary or reference.text, ordered))
     return list(passages.values())
 
 
@@ -59,94 +101,133 @@ def _count(n: int, word: str) -> str:
     return f"{n} {word}{'' if n == 1 else 's'}"
 
 
-def _by_argument(answers: list[Answer]) -> dict[str, list[Answer]]:
-    grouped: dict[str, list[Answer]] = {}
+def _by_source(answers: list[Answer]) -> dict[Source, list[Answer]]:
+    grouped: dict[Source, list[Answer]] = {}
     for answer in answers:
-        for argument_id in answer.argument_ids:
-            grouped.setdefault(argument_id, []).append(answer)
+        for source in answer.sources:
+            grouped.setdefault(source, []).append(answer)
     return grouped
 
 
-def stats(answers: list[Answer], arguments: list[Argument], cited: set[str]) -> dict[str, int]:
-    answered = set(_by_argument(answers))
+def _source_label(source: Source, by_id: dict[str, Argument], label: dict[str, str]) -> tuple[str, int]:
+    """The printed name of a source and the number of comments behind it."""
+    argument = by_id[source[0]]
+    if source[1] is None:
+        return f"{label[source[0]]} {argument.title}", len(argument.comment_ids)
+    point = argument.points[source[1]]
+    return f"{label[source[0]]}.{source[1] + 1} {point.title}", len(point.comment_ids)
+
+
+def rows(answers: list[Answer], arguments: list[Argument]) -> list[Row]:
+    """Every answered point, most widely made first."""
+    label = _labels(arguments)
+    by_id = {a.argument_id: a for a in arguments}
+    rank = {a.argument_id: n for n, a in enumerate(ranked(arguments))}
+    out = []
+    for source, passages in _by_source(answers).items():
+        name, comments = _source_label(source, by_id, label)
+        out.append(Row(source, name, comments, Counter(a.disposition for a in passages)))
+    return sorted(out, key=lambda row: (-row.comments, rank[row.source[0]], -1 if row.source[1] is None else row.source[1]))
+
+
+def accepted_rows(answered: list[Row]) -> list[Row]:
+    return [row for row in answered if row.accepted]
+
+
+def rejected_rows(answered: list[Row]) -> list[Row]:
+    """Points made in at least MANY comments that the agency did not accept."""
+    return [row for row in answered if row.rejected and row.comments >= MANY]
+
+
+def stats(answers: list[Answer], arguments: list[Argument]) -> dict[str, int]:
+    answered = rows(answers, arguments)
     return {
-        "points": sum(len(a.points) for a in answers),
-        "points_matched": sum(bool(ids) for a in answers for _, ids in a.points),
-        "arguments": len(ranked(arguments)),
-        "answered": len(answered),
-        "answered_not_in_summary": len(answered - cited),
+        "agency_points": sum(len(a.points) for a in answers),
+        "agency_points_matched": sum(bool(sources) for a in answers for _, sources in a.points),
+        "points_answered": len(answered),
+        "accepted": len(accepted_rows(answered)),
+        "widely_made_not_accepted": len(rejected_rows(answered)),
     }
 
 
-def render_summary(answers: list[Answer], arguments: list[Argument], cited: set[str], detail_name: str,
-                   appendix_name: str) -> list[str]:
-    """The short section for the summary: one table row per argument the agency answered.
+def _table(shown: list[Row]) -> list[str]:
+    return (["| Point | Comments | The agency's answer |", "|---|---|---|"]
+            + [f"| {row.label} | {row.comments} | {row.answer} |" for row in shown] + [""])
 
-    cited: arguments that a kept statement of the summary cites.
-    """
-    label = _labels(arguments)
-    grouped = _by_argument(answers)
-    n = stats(answers, arguments, cited)
+
+def _more(n: int, detail_name: str) -> str:
+    return f"{n} more {'is' if n == 1 else 'are'} in [{detail_name}]({detail_name})."
+
+
+def render_summary(answers: list[Answer], arguments: list[Argument], detail_name: str) -> list[str]:
+    """The short section for the summary: what the agency accepted, and the widely made points it did not accept."""
+    answered = rows(answers, arguments)
+    accepted, rejected = accepted_rows(answered), rejected_rows(answered)
     out = ["## What the agency answered", "",
-           f"The final rule has been published. In it the agency described {_count(n['points'], 'point')} from public comments "
-           f"and answered them. Software matched {n['points_matched']} of those points to {n['answered']} of the "
-           f"{_count(n['arguments'], 'argument')} found in the comments. A model made the matches and read the agency's "
-           "answers, so both can be wrong, and an argument that is not listed here may still have been answered. "
-           f"The agency's own words are in [{detail_name}]({detail_name}).", ""]
-    if grouped:
-        out += ["| Argument | Comments | The agency's answer | In the summary above |", "|---|---|---|---|"]
-        for argument in ranked(arguments):
-            passages = grouped.get(argument.argument_id)
-            if not passages:
-                continue
-            kinds = Counter(DISPOSITION.get(a.disposition, "unclear") for a in passages)
-            answer = ", ".join(kind if len(passages) == 1 else f"{kind} ({k})" for kind, k in kinds.most_common())
-            out.append(f"| {label[argument.argument_id]}. {argument.title} | {len(argument.comment_ids)} | {answer} | "
-                       f"{'yes' if argument.argument_id in cited else 'no'} |")
-        out.append("")
-        if n["answered_not_in_summary"]:
-            out += [f"Arguments marked \"no\" were left out of the summary above to keep it short. They are in "
-                    f"[{appendix_name}]({appendix_name}).", ""]
+           "The final rule has been published. Below are the points the agency accepted, and the most widely made points "
+           "it did not accept. A model matched the agency's answers to the points and read each answer, so a row can be "
+           "wrong, and a point that is not listed may still have been answered. Every matched answer, in the agency's own "
+           f"words, is in [{detail_name}]({detail_name}).", ""]
+    out += ["### Accepted, in full or in part", ""]
+    if accepted:
+        out += _table(accepted[:ACCEPTED_SHOWN])
+        if len(accepted) > ACCEPTED_SHOWN:
+            out += [_more(len(accepted) - ACCEPTED_SHOWN, detail_name), ""]
+    else:
+        out += ["No accepted point was matched.", ""]
+    out += ["### Widely made, not accepted", "",
+            f"Points made in at least {MANY} comments, most widely made first.", ""]
+    if rejected:
+        out += _table(rejected[:REJECTED_SHOWN])
+        if len(rejected) > REJECTED_SHOWN:
+            out += [_more(len(rejected) - REJECTED_SHOWN, detail_name), ""]
+    else:
+        out += ["None was matched.", ""]
     return out
 
 
 def render_detail(title: str, answers: list[Answer], arguments: list[Argument]) -> str:
-    """The full record: each answered argument with the agency's account and reply, then what did not match."""
+    """The full record: each answered point with the agency's account and reply, then what did not match."""
     label = _labels(arguments)
-    grouped = _by_argument(answers)
+    by_id = {a.argument_id: a for a in arguments}
+    grouped = _by_source(answers)
     out = [f"# What the agency answered: {title}", "",
-           "For each argument found in the comments: the points the agency says commenters made, and its reply, quoted "
-           "from the final rule. A model matched the agency's points to the arguments and labelled each reply (accepted, "
-           "accepted in part, not accepted, noted without change). Neither was checked by hand.", ""]
-    quoted: dict[int, str] = {}  # a reply is quoted once, under the first argument it answers
+           "For each point found in the comments: what the agency says commenters said, and its reply, quoted from the "
+           "final rule. A model matched the agency's account to the points and labelled each reply (accepted, accepted in "
+           "part, not accepted, noted without change). Neither was checked by hand.", ""]
+    quoted: dict[int, str] = {}  # a reply is quoted once, under the first point it answers
+    answered_arguments = set()
     for argument in ranked(arguments):
-        passages = grouped.get(argument.argument_id)
-        if not passages:
+        sources = sorted((s for s in grouped if s[0] == argument.argument_id), key=lambda s: -1 if s[1] is None else s[1])
+        if not sources:
             continue
-        here = label[argument.argument_id]
-        out += [f"## {here}. {argument.title}", "",
+        answered_arguments.add(argument.argument_id)
+        out += [f"## {label[argument.argument_id]}. {argument.title}", "",
                 f"*{argument.stance}; {_count(len(argument.comment_ids), 'comment')}*", "", argument.text, ""]
-        for answer in passages:
-            points = " ".join(text for text, ids in answer.points if argument.argument_id in ids)
-            kind = DISPOSITION.get(answer.disposition, "unclear")
-            if id(answer) in quoted:
-                reply = f"quoted under {quoted[id(answer)]}"
-            elif answer.response:
-                clipped = answer.response[:QUOTE_CHARS] + ("..." if len(answer.response) > QUOTE_CHARS else "")
-                reply = f"\"{clipped}\" ({answer.document_id})"
-                quoted[id(answer)] = here
-            else:
-                reply = "the reply was not found in the text read"
-            out.append(f"- **The agency's account:** {points} **Its answer ({kind}):** {reply}")
+        for source in sources:
+            name, comments = _source_label(source, by_id, label)
+            for answer in grouped[source]:
+                account = " ".join(text for text, matched in answer.points if source in matched)
+                kind = DISPOSITION.get(answer.disposition, "unclear")
+                if id(answer) in quoted:
+                    reply = f"quoted under {quoted[id(answer)]}"
+                elif answer.response:
+                    clipped = answer.response[:QUOTE_CHARS] + ("..." if len(answer.response) > QUOTE_CHARS else "")
+                    reply = f"\"{clipped}\" ({answer.document_id})"
+                    quoted[id(answer)] = name.split(" ", 1)[0]
+                else:
+                    reply = "the reply was not found in the text read"
+                out.append(f"- **{name}** ({_count(comments, 'comment')}). The agency's account: {account} "
+                           f"**Its answer ({kind}):** {reply}")
         out.append("")
-    silent = [a for a in ranked(arguments) if a.argument_id not in grouped]
+    silent = [a for a in ranked(arguments) if a.argument_id not in answered_arguments]
     if silent:
         out += ["## Arguments with no matched answer", "",
                 "No agency point was matched to these. The agency may still have answered them.", ""]
         out += [f"- {label[a.argument_id]}. {a.title} ({_count(len(a.comment_ids), 'comment')})" for a in silent] + [""]
-    loose = [(text, answer) for answer in answers for text, ids in answer.points if not ids]
+    loose = [(text, answer) for answer in answers for text, matched in answer.points if not matched]
     if loose:
-        out += ["## Agency points that matched no argument", "",
+        out += ["## Agency points that matched nothing", "",
                 "The agency says commenters made these points. Nothing found in the comments was matched to them.", ""]
         out += [f"- {text} ({DISPOSITION.get(answer.disposition, 'unclear')})" for text, answer in loose] + [""]
     return "\n".join(out)

@@ -18,8 +18,9 @@ Writes report_<style>.md (the summary), report_<style>.json (its statements, for
 report_arguments.md (every argument, with points and quotes) in each docket folder. Add --dry-run to see the
 projected cost of the first round.
 
-A rule can be open or finished. For a finished rule the summary gets one more section, "What the agency answered",
-and a file report_agency.md with the agency's own words. Both are built in code from data/reference/<docket>.jsonl
+A rule can be open or finished. For a finished rule the summary gets one more section, "What the agency answered":
+the points the agency accepted and the most widely made points it did not accept. A file report_agency.md has every
+matched answer in the agency's own words. Both are built in code from data/reference/<docket>.jsonl
 (scripts/build_reference.py) and matches.jsonl (scripts/run_eval.py); the writer never sees the agency's text.
 When either file is missing the rule is treated as open. --no-agency treats every rule as open.
 """
@@ -164,9 +165,9 @@ async def main():
         if not args.no_agency and reference_path.exists() and matches_path.exists():
             answers = agency.build(scored([ReferenceClaim(**row) for row in read_jsonl(reference_path)]),
                                    [Match(**row) for row in read_jsonl(matches_path)], arguments[d], dockets[d].final_rules)
-            after_body = agency.render_summary(answers, arguments[d], cited, f"report_agency{suffix}.md", f"report_arguments{suffix}.md")
+            after_body = agency.render_summary(answers, arguments[d], f"report_agency{suffix}.md")
             (base / d / f"report_agency{suffix}.md").write_text(agency.render_detail(title, answers, arguments[d]), encoding="utf-8")
-            answered[d] = agency.stats(answers, arguments[d], cited)
+            answered[d] = agency.stats(answers, arguments[d])
             facts.append(("Final rule", "Published. What the agency answered is at the end of this summary"))
         else:
             why = "Left out of this run" if args.no_agency else "Not in the data"
@@ -197,10 +198,12 @@ async def main():
           f"in each docket folder under {base}/")
     if answered:
         print(f"\nfinished rules, what the agency answered (report_agency{suffix}.md):")
-        print(f"{'docket':26} {'agency points':>14} {'matched':>8} {'arguments answered':>19} {'of them not in the summary':>27}")
+        print(f"{'docket':26} {'agency points':>14} {'matched':>8} {'points answered':>16} {'accepted':>9} {'widely made, not accepted':>26}")
         for d, n in answered.items():
-            print(f"{d:26} {n['points']:>14} {n['points_matched']:>8} {str(n['answered']) + ' of ' + str(n['arguments']):>19} "
-                  f"{n['answered_not_in_summary']:>27}")
+            print(f"{d:26} {n['agency_points']:>14} {n['agency_points_matched']:>8} {n['points_answered']:>16} {n['accepted']:>9} "
+                  f"{n['widely_made_not_accepted']:>26}")
+        print(f"the summary shows up to {agency.ACCEPTED_SHOWN} accepted points and {agency.REJECTED_SHOWN} not accepted; "
+              f"'widely made' means at least {agency.MANY} comments")
     open_rules = [d for d in docket_ids if d not in answered]
     if open_rules:
         print(f"\ntreated as open rules (no agency answers): {', '.join(open_rules)}")
