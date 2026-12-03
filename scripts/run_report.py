@@ -20,8 +20,8 @@ Writes report_<style>.md (the summary), report_<style>.json (its statements, for
 report_arguments.md (every argument, with points and quotes) in each docket folder. Add --dry-run to see the
 projected cost of the first round.
 
-A rule can be open or finished. For a finished rule the sections cover only the arguments made in several comments
-and the arguments the agency answered (code chooses them; the writer still sees no agency text), and the summary gets
+A rule can be open or finished. For a finished rule the sections cover only the arguments and points made in several
+comments and those the agency answered (code chooses them; the writer still sees no agency text), and the summary gets
 one more section, "What the agency answered":
 the points the agency accepted and the most widely made points it did not accept. A file report_agency.md has every
 matched answer in the agency's own words. Both are built in code from data/reference/<docket>.jsonl
@@ -111,13 +111,14 @@ async def main():
         return await (llm.run_batch(requests) if batch else llm.call_many(requests)) if requests else {}
 
     # ---- finished rules: what the agency answered, and so which arguments the body covers ----
-    answers, chosen = {}, {}
+    answers, chosen, points = {}, {}, {}
     for d in docket_ids:
         reference_path, matches_path = Path(args.reference) / f"{d}.jsonl", base / d / "matches.jsonl"
         if not args.no_agency and reference_path.exists() and matches_path.exists():
             answers[d] = agency.build(scored([ReferenceClaim(**row) for row in read_jsonl(reference_path)]),
                                       [Match(**row) for row in read_jsonl(matches_path)], arguments[d], dockets[d].final_rules)
             chosen[d] = agency.selected(answers[d], arguments[d])
+            points[d] = agency.selected_points(answers[d], arguments[d])
 
     # ---- round 1: the writer ----
     calls = {}  # (docket, kind, topic) -> (request, arguments shown)
@@ -126,7 +127,8 @@ async def main():
         calls[(d, "overview", "")] = writer.build_request(arguments[d], "overview", rule, style=args.style)
         for topic in dict.fromkeys(a.topic for a in writer.ranked(arguments[d])):
             pile = [a for a in arguments[d] if a.topic == topic and (d not in chosen or a.argument_id in chosen[d])]
-            calls[(d, "sections", topic)] = writer.build_request(pile, "sections", rule, topic, style=args.style, chosen=d in chosen)
+            calls[(d, "sections", topic)] = writer.build_request(pile, "sections", rule, topic, style=args.style, chosen=d in chosen,
+                                                                 points=points.get(d))
     calls = {key: value for key, value in calls.items() if value}
     # the overall sentiment: one small call per docket, shown the counted stances
     facts = {d: facts_for(dockets[d], claims[d], arguments[d]) for d in docket_ids}
@@ -141,7 +143,8 @@ async def main():
         return
     results = await run(first_round, "round 1, write")
     sentiment = {d: writer.parse_sentiment(results.get(request.key)) for d, request in moods.items()}
-    drafted = {key: writer.parse(results.get(request.key), key[1], shown) for key, (request, shown) in calls.items()}
+    drafted = {key: writer.parse(results.get(request.key), key[1], shown, points.get(key[0]) if key[1] == "sections" else None)
+               for key, (request, shown) in calls.items()}
 
     # ---- round 2: the check ----
     by_id = {d: {a.argument_id: a for a in arguments[d]} for d in docket_ids}
@@ -184,10 +187,13 @@ async def main():
         if d in answers:
             after_body = agency.render_summary(answers[d], arguments[d], f"report_agency{suffix}.md")
             (base / d / f"report_agency{suffix}.md").write_text(agency.render_detail(title, answers[d], arguments[d]), encoding="utf-8")
+            in_chosen = [a for a in writer.ranked(arguments[d]) if a.argument_id in chosen[d]]
             answered[d] = {**agency.stats(answers[d], arguments[d]), "chosen": len(chosen[d]),
-                           "chosen_cited": len(chosen[d] & cited), "arguments": len(writer.ranked(arguments[d]))}
-            facts_here.append(("Final rule", f"Published. The sections below cover the arguments made in at least {agency.MANY} comments "
-                               "and the arguments the agency answered. What the agency answered is at the end"))
+                           "chosen_cited": len(chosen[d] & cited), "arguments": len(writer.ranked(arguments[d])),
+                           "points_listed": sum(len(points[d][a.argument_id]) for a in in_chosen),
+                           "points": sum(len(a.points) for a in in_chosen)}
+            facts_here.append(("Final rule", f"Published. The sections below cover the arguments and points made in at least {agency.MANY} "
+                               "comments, and those the agency answered. What the agency answered is at the end"))
         else:
             why = "Left out of this run" if args.no_agency else "Not in the data"
             facts_here.append(("Final rule", f"{why}. This summary covers the comments only"))
@@ -227,11 +233,12 @@ async def main():
     if answered:
         print(f"\nfinished rules, what the agency answered (report_agency{suffix}.md):")
         print(f"{'docket':26} {'agency points':>14} {'matched':>8} {'points answered':>16} {'accepted':>9} {'widely made, not accepted':>26} "
-              f"{'arguments chosen for the body':>30} {'of them cited':>14}")
+              f"{'arguments chosen for the body':>30} {'of them cited':>14} {'their points listed':>20}")
         for d, n in answered.items():
             print(f"{d:26} {n['agency_points']:>14} {n['agency_points_matched']:>8} {n['points_answered']:>16} {n['accepted']:>9} "
-                  f"{n['widely_made_not_accepted']:>26} {str(n['chosen']) + ' of ' + str(n['arguments']):>30} {n['chosen_cited']:>14}")
-        print(f"the body of a finished rule's summary covers arguments made in at least {agency.MANY} comments and arguments the agency answered")
+                  f"{n['widely_made_not_accepted']:>26} {str(n['chosen']) + ' of ' + str(n['arguments']):>30} {n['chosen_cited']:>14} "
+                  f"{str(n['points_listed']) + ' of ' + str(n['points']):>20}")
+        print(f"the body of a finished rule's summary covers arguments and points made in at least {agency.MANY} comments, and those the agency answered")
         print(f"the summary shows up to {agency.ACCEPTED_SHOWN} accepted points and {agency.REJECTED_SHOWN} not accepted; "
               f"'widely made' means at least {agency.MANY} comments")
     open_rules = [d for d in docket_ids if d not in answered]

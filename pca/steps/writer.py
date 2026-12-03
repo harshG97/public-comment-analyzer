@@ -61,7 +61,8 @@ _SECTIONS = "Return the sections of the summary. Group related arguments under a
 #              gets, and is shown which single-commenter points share a comment. About half as long again on the dev set.
 # For a finished rule the caller has already chosen the arguments (steps/agency.py), so the selective writer covers all it is shown.
 _CHOSEN = (_SECTIONS + "Every argument in this list was chosen for the summary. Cover each one. This replaces the rule about "
-           "using your judgement on arguments made by a single commenter: here each of them gets one statement.")
+           "using your judgement on arguments made by a single commenter: here each of them gets one statement. "
+           "Only some of an argument's points are listed, so their numbers can skip; cite a point by the number shown.")
 STYLES = {
     "selective": {"prompt": "writer", "tags": False,
                   "overview": _OVERVIEW, "sections": _SECTIONS + "Cover every argument that more than one commenter made."},
@@ -104,13 +105,19 @@ def commenter_tags(arguments: list[Argument]) -> dict[str, str]:
     return tags
 
 
+def capped(points: dict[str, set[int]] | None) -> dict[str, set[int]] | None:
+    """At most POINTS_SHOWN points per argument, the first ones. points: argument_id -> the points to show."""
+    return None if points is None else {i: set(sorted(ks)[:POINTS_SHOWN]) for i, ks in points.items()}
+
+
 def describe(argument: Argument, number: int | None = None, only: set[int] | None = None,
              tags: dict[str, str] | None = None) -> str:
     """One argument as the writer and the report check see it.
 
     No counts: kinds of commenter are named, not numbered. The one exception is the mark "one commenter",
     with a tag when tags are given, so the writer can tell which single-commenter points share a comment.
-    number: the argument's number in a listing, so its points can be numbered 3.1, 3.2. only: show just these points.
+    number: the argument's number in a listing, so its points can be numbered 3.1, 3.2. only: show just these points,
+    under their own numbers; without it the first POINTS_SHOWN are shown.
     """
     def one(comments: list[str]) -> str:
         if len(comments) != 1:
@@ -120,17 +127,19 @@ def describe(argument: Argument, number: int | None = None, only: set[int] | Non
     kinds = ", ".join(sorted(argument.counts_by_group, key=lambda k: -argument.counts_by_group[k])) or "not recorded"
     single = one(argument.comment_ids)
     lines = [f"{argument.title}: {argument.text}", f"   stance: {argument.stance}; made by: {kinds}" + (f"; {single}" if single else "")]
-    for k, point in enumerate(argument.points[:POINTS_SHOWN]):
-        if only is None or k in only:
+    for k, point in enumerate(argument.points):
+        if (k < POINTS_SHOWN) if only is None else (k in only):
             label = f"[{number}.{k + 1}]" if number is not None else "-"
             mark = f" ({one(point.comment_ids)})" if one(point.comment_ids) and not single else ""
             lines.append(f"   {label} {point.title}: {point.text}{mark}")
     return "\n".join(lines)
 
 
-def listing(arguments: list[Argument], with_tags: bool = False) -> str:
+def listing(arguments: list[Argument], with_tags: bool = False, points: dict[str, set[int]] | None = None) -> str:
+    """points: argument_id -> the points to list under it. Without it the first POINTS_SHOWN of each are listed."""
     tags = commenter_tags(arguments) if with_tags else None
-    return "\n".join(f"[{number}] {describe(argument, number, tags=tags)}" for number, argument in enumerate(arguments, start=1))
+    return "\n".join(f"[{number}] " + describe(argument, number, None if points is None else points.get(argument.argument_id, set()), tags)
+                     for number, argument in enumerate(arguments, start=1))
 
 
 SENTIMENTS = ["in favour", "neutral", "against"]
@@ -167,10 +176,12 @@ def parse_sentiment(result: Result | None) -> tuple[str, str] | None:
 
 
 def build_request(arguments: list[Argument], kind: str, rule: str = "", topic: str = "",
-                  model: str = SONNET, style: str = "selective", chosen: bool = False) -> tuple[Request, list[Argument]] | None:
+                  model: str = SONNET, style: str = "selective", chosen: bool = False,
+                  points: dict[str, set[int]] | None = None) -> tuple[Request, list[Argument]] | None:
     """A writer call and the arguments it shows, in the order they are numbered. None when there is nothing to write about.
 
     chosen: the caller has already picked the arguments to cover, so a sections call is told to cover every one.
+    points: argument_id -> the points to list under it, when the caller has picked those too. Give parse the same.
     """
     settings = STYLES[style]
     instruction = _CHOSEN if chosen and kind == "sections" and style == "selective" else settings[kind]
@@ -181,7 +192,7 @@ def build_request(arguments: list[Argument], kind: str, rule: str = "", topic: s
     request = Request(
         model=model,
         system=load_prompt(settings["prompt"]),
-        user=f"{header}\n{instruction}\n\nARGUMENTS\n{listing(shown, settings['tags'])}".strip(),
+        user=f"{header}\n{instruction}\n\nARGUMENTS\n{listing(shown, settings['tags'], capped(points))}".strip(),
         schema=SCHEMAS[kind],
         purpose=f"writer_{kind}",
         max_tokens=16000,
@@ -191,7 +202,7 @@ def build_request(arguments: list[Argument], kind: str, rule: str = "", topic: s
     return request, shown
 
 
-def _statements(items, shown: list[Argument]) -> list[Statement]:
+def _statements(items, shown: list[Argument], points: dict[str, set[int]] | None = None) -> list[Statement]:
     statements = []
     for item in items or []:
         text = " ".join((item.get("text") or "").split())
@@ -206,7 +217,8 @@ def _statements(items, shown: list[Argument]) -> list[Statement]:
             argument = shown[n - 1]
             if k is None:
                 source = (argument.argument_id, None)
-            elif 1 <= int(k) <= min(len(argument.points), POINTS_SHOWN):
+            elif (1 <= int(k) <= min(len(argument.points), POINTS_SHOWN) if points is None
+                  else int(k) - 1 in points.get(argument.argument_id, set())):
                 source = (argument.argument_id, int(k) - 1)
             else:
                 continue  # a point that was not shown
@@ -218,16 +230,20 @@ def _statements(items, shown: list[Argument]) -> list[Statement]:
     return statements
 
 
-def parse(result: Result | None, kind: str, shown: list[Argument]) -> list[Section]:
-    """What the writer returned, as sections. An overview comes back as one section with no heading. Empty if the call failed."""
+def parse(result: Result | None, kind: str, shown: list[Argument], points: dict[str, set[int]] | None = None) -> list[Section]:
+    """What the writer returned, as sections. An overview comes back as one section with no heading. Empty if the call failed.
+
+    points: the points that were listed, as given to build_request. A cited point that was not listed is dropped.
+    """
     if result is None or not result.ok:
         return []
+    points = capped(points)
     if kind == "overview":
-        statements = _statements(result.data.get("statements"), shown)
+        statements = _statements(result.data.get("statements"), shown, points)
         return [Section(heading="", statements=statements)] if statements else []
     sections = []
     for item in result.data.get("sections") or []:
-        statements = _statements(item.get("statements"), shown)
+        statements = _statements(item.get("statements"), shown, points)
         if statements:
             sections.append(Section(heading=" ".join((item.get("heading") or "").split()), statements=statements))
     return sections

@@ -163,3 +163,19 @@ def test_a_writer_given_chosen_arguments_is_told_to_cover_each_one():
     assert [a.title for a in shown] == ["Keep the exemption"] and chosen.system == usual.system
     overview, _ = build_request(arguments, "overview", chosen=True)  # the overview is the same either way
     assert overview.user == build_request(arguments, "overview")[0].user
+
+
+def test_only_the_chosen_points_are_listed_and_can_be_cited():
+    arguments = make()
+    wide = arguments[1].model_copy(update={"points": arguments[1].points * 3})  # three points, numbered 1.1 to 1.3
+    request, shown = build_request([wide], "sections", chosen=True, points={wide.argument_id: {0, 2}})
+    assert "[1.1] Parts take months" in request.user and "[1.3] Parts take months" in request.user and "[1.2]" not in request.user
+    assert "their numbers can skip" in request.user
+    result = Result(key="k", data={"sections": [{"heading": "Timing", "statements": [
+        {"text": "A commenter said parts take months.", "sources": ["1.3"]},
+        {"text": "A commenter said something that was not listed.", "sources": ["1.2"]}]}]})
+    kept, dropped = parse(result, "sections", shown, {wide.argument_id: {0, 2}})[0].statements
+    assert kept.sources == [(wide.argument_id, 2)] and dropped.sources == []  # a point that was not listed cannot be cited
+    assert parse(result, "sections", shown)[0].statements[1].sources == [(wide.argument_id, 1)]  # without a choice, any shown point can
+    none, _ = build_request([wide], "sections", chosen=True, points={})
+    assert "[1] Longer deadline" in none.user and "[1.1]" not in none.user  # an argument with no chosen point still appears

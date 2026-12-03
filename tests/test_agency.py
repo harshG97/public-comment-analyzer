@@ -118,3 +118,12 @@ def test_a_finished_rule_covers_widely_made_arguments_and_those_the_agency_answe
     # 1 and 2 are made in several comments; 4 is from one comment but answered; 3 is from one comment and unanswered
     assert agency.selected(answers, arguments) == {"X-1::arg::1", "X-1::arg::2", "X-1::arg::4"}
     assert agency.selected([], arguments) == {"X-1::arg::1", "X-1::arg::2"}
+
+
+def test_a_finished_rule_lists_only_points_that_are_widely_made_or_answered():
+    arguments, references, matches, rules = make()
+    answers = agency.build(references, matches, arguments, rules)
+    kept = agency.selected_points(answers, arguments)
+    assert kept["X-1::arg::1"] == {0, 1}   # point 0 is made in three comments; point 1 in one, but the agency answered it
+    assert kept["X-1::arg::3"] == set()    # one comment, never matched to an answer
+    assert agency.selected_points([], arguments)["X-1::arg::1"] == {0}

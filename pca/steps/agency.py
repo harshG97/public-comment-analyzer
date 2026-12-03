@@ -11,8 +11,8 @@ answers, some accepting one of its points and some rejecting another.
 The summary shows two short lists: the points the agency accepted, and the most widely made points it did not accept.
 The full record goes to a separate file.
 
-The answers also decide which arguments the body of a finished rule's summary covers (selected): those made in several
-comments and those the agency answered. That is a choice of what to show. The writer is still given only the arguments.
+The answers also decide which arguments the body of a finished rule's summary covers (selected), and which of their
+points (selected_points): those made in several comments and those the agency answered. That is a choice of what to show. The writer is still given only the arguments.
 """
 from collections import Counter
 from dataclasses import dataclass, field
@@ -157,6 +157,14 @@ def selected(answers: list[Answer], arguments: list[Argument]) -> set[str]:
     """The arguments a finished rule's summary covers: made in at least MANY comments, or answered by the agency."""
     answered = {source[0] for answer in answers for source in answer.sources}
     return {a.argument_id for a in ranked(arguments) if len(a.comment_ids) >= MANY or a.argument_id in answered}
+
+
+def selected_points(answers: list[Answer], arguments: list[Argument]) -> dict[str, set[int]]:
+    """For each argument, the points a finished rule's summary covers: made in at least MANY comments, or answered."""
+    answered = {source for answer in answers for source in answer.sources}
+    return {a.argument_id: {k for k, point in enumerate(a.points)
+                            if len(point.comment_ids) >= MANY or (a.argument_id, k) in answered}
+            for a in ranked(arguments)}
 
 
 def _table(shown: list[Row]) -> list[str]:
