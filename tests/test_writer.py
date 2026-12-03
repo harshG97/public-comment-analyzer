@@ -190,3 +190,14 @@ def test_points_chosen_by_the_caller_are_all_listed_however_many():
     assert "[1.20]" in chosen.user
     result = Result(key="k", data={"sections": [{"heading": "h", "statements": [{"text": "A commenter said so.", "sources": ["1.20"]}]}]})
     assert parse(result, "sections", shown, {wide.argument_id: set(range(20))})[0].statements[0].sources == [(wide.argument_id, 19)]
+
+
+def test_a_statement_that_cites_both_sides_is_removed():
+    arguments = make()  # argument 1.1 supports, 1.2 asks for a change
+    against = arguments[0].model_copy(update={"argument_id": "X-1::arg::1.9", "stance": "oppose", "comment_ids": ["k5", "k6"]})
+    by_id = {a.argument_id: a for a in arguments + [against]}
+    both = Statement("Commenters supported the exemption, the opposite of those who opposed it.",
+                     [("X-1::arg::1.1", None), ("X-1::arg::1.9", None)])
+    assert report_check.code_problems(both, by_id) == ["cites arguments on opposite sides, so its count would mix them"]
+    change = Statement("Commenters supported the exemption and asked for more time.", [("X-1::arg::1.1", None), ("X-1::arg::1.2", None)])
+    assert report_check.code_problems(change, by_id) == []  # support beside a request for a change is not two sides

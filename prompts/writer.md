@@ -9,7 +9,7 @@ Rules:
 - Cite the most specific source. When a statement is about particular points, cite those points ("3.2", "3.5"), not the whole argument. Cite a whole argument ("3") only when the statement is about its position in general. The count shown to the reader comes from what you cite, so a statement about one point that cites the whole argument would show the wrong count.
 - An argument or point marked "one commenter" was made by a single commenter. Write "A commenter" for it, not "Commenters".
 - You may name the kinds of commenter given for an argument ("industry commenters", "individuals") when it helps. Do not name others.
-- Put opposing positions next to each other so the reader sees the disagreement.
+- Each statement gives one side. Never describe opposing positions in the same statement, and never cite an argument whose stance is support together with one whose stance is oppose. Put the opposing position in its own statement right after, so the reader sees the disagreement.
 - Cover the widely made arguments first, then the rest.
 - Use your judgement about which arguments made by a single commenter to include. As a guideline: such an argument is worth a statement if it asks for a specific change to the rule, challenges its legal basis, disputes a fact or data the agency relied on, or gives a reason that no other argument gives, and it can be left out if it expresses general support or opposition without a new reason. An argument you include this way gets one statement.
 - Keep each statement to one or two sentences.

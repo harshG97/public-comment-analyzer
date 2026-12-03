@@ -60,7 +60,9 @@ def sources_text(statement: Statement, by_id: dict[str, Argument]) -> list[str]:
 
 
 def code_problems(statement: Statement, by_id: dict[str, Argument]) -> list[str]:
-    """Problems that need no model: no valid source, a quantity word, or a number that is not in the cited sources."""
+    """Problems that need no model: no valid source, a quantity word, a number that is not in the cited sources,
+    or sources on opposite sides. The count shown beside a statement is the union of the comments behind what it cites,
+    so a statement that cites both sides would show the other side's comments as its own."""
     cited = sources_text(statement, by_id)
     if not cited:
         return ["cites no argument"]
@@ -75,6 +77,9 @@ def code_problems(statement: Statement, by_id: dict[str, Argument]) -> list[str]
             problems.append(f"contains the number {number.rstrip('.,')}, which is not in the arguments it cites")
     if _TAG.search(statement.text):
         problems.append("contains a commenter tag, which is for the writer only")
+    stances = {by_id[argument_id].stance for argument_id, _ in statement.sources if argument_id in by_id}
+    if {"support", "oppose"} <= stances:
+        problems.append("cites arguments on opposite sides, so its count would mix them")
     return problems
 
 
