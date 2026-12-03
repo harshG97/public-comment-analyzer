@@ -179,3 +179,14 @@ def test_only_the_chosen_points_are_listed_and_can_be_cited():
     assert parse(result, "sections", shown)[0].statements[1].sources == [(wide.argument_id, 1)]  # without a choice, any shown point can
     none, _ = build_request([wide], "sections", chosen=True, points={})
     assert "[1] Longer deadline" in none.user and "[1.1]" not in none.user  # an argument with no chosen point still appears
+
+
+def test_points_chosen_by_the_caller_are_all_listed_however_many():
+    arguments = make()
+    wide = arguments[1].model_copy(update={"points": arguments[1].points * 20})
+    usual, _ = build_request([wide], "sections")
+    chosen, shown = build_request([wide], "sections", chosen=True, points={wide.argument_id: set(range(20))})
+    assert "[1.12]" in usual.user and "[1.13]" not in usual.user  # the writer's own view stops at twelve points
+    assert "[1.20]" in chosen.user
+    result = Result(key="k", data={"sections": [{"heading": "h", "statements": [{"text": "A commenter said so.", "sources": ["1.20"]}]}]})
+    assert parse(result, "sections", shown, {wide.argument_id: set(range(20))})[0].statements[0].sources == [(wide.argument_id, 19)]

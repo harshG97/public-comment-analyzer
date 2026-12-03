@@ -29,7 +29,8 @@ one more section, "What the agency answered":
 the points the agency accepted and the most widely made points it did not accept. A file report_agency.md has every
 matched answer in the agency's own words. Both are built in code from data/reference/<docket>.jsonl
 (scripts/build_reference.py) and matches.jsonl (scripts/run_eval.py); the writer never sees the agency's text.
-When either file is missing the rule is treated as open. --no-agency treats every rule as open.
+When either file is missing the rule is treated as open. --no-agency treats every rule as open and writes
+report_<style>_open.md, so the two versions of a finished rule's report sit side by side.
 """
 import argparse
 import asyncio
@@ -96,6 +97,7 @@ async def main():
     args = parser.parse_args()
     batch = args.mode == "batch"
     suffix = f"_{args.tag}" if args.tag else ""
+    name = f"report_{args.style}{'_open' if args.no_agency else ''}{suffix}"  # --no-agency writes beside the finished-rule report
 
     docket_ids = Path(args.dockets).read_text().split()
     base = Path(args.runs) / Path(args.dockets).stem
@@ -116,14 +118,15 @@ async def main():
         return await (llm.run_batch(requests) if batch else llm.call_many(requests)) if requests else {}
 
     # ---- finished rules: what the agency answered, and so which arguments the body covers ----
-    answers, chosen, points = {}, {}, {}
+    answers, chosen, points, bar = {}, {}, {}, {}
     for d in docket_ids:
         reference_path, matches_path = Path(args.reference) / f"{d}.jsonl", base / d / "matches.jsonl"
         if not args.no_agency and reference_path.exists() and matches_path.exists():
             answers[d] = agency.build(scored([ReferenceClaim(**row) for row in read_jsonl(reference_path)]),
                                       [Match(**row) for row in read_jsonl(matches_path)], arguments[d], dockets[d].final_rules)
-            chosen[d] = agency.selected(answers[d], arguments[d])
-            points[d] = agency.selected_points(answers[d], arguments[d])
+            bar[d] = agency.many(len(dockets[d].comments))  # "widely made" rises with the size of the docket
+            chosen[d] = agency.selected(answers[d], arguments[d], bar[d])
+            points[d] = agency.selected_points(answers[d], arguments[d], bar[d])
 
     # ---- round 1: the writer ----
     calls = {}  # (docket, kind, topic) -> (request, arguments shown)
@@ -190,14 +193,14 @@ async def main():
         facts_here = list(facts[d])
         after_body = []
         if d in answers:
-            after_body = agency.render_summary(answers[d], arguments[d], f"report_agency{suffix}.md")
+            after_body = agency.render_summary(answers[d], arguments[d], f"report_agency{suffix}.md", bar[d])
             (base / d / f"report_agency{suffix}.md").write_text(agency.render_detail(title, answers[d], arguments[d]), encoding="utf-8")
             in_chosen = [a for a in writer.ranked(arguments[d]) if a.argument_id in chosen[d]]
-            answered[d] = {**agency.stats(answers[d], arguments[d]), "chosen": len(chosen[d]),
+            answered[d] = {**agency.stats(answers[d], arguments[d], bar[d]), "chosen": len(chosen[d]), "bar": bar[d],
                            "chosen_cited": len(chosen[d] & cited), "arguments": len(writer.ranked(arguments[d])),
                            "points_listed": sum(len(points[d][a.argument_id]) for a in in_chosen),
                            "points": sum(len(a.points) for a in in_chosen)}
-            facts_here.append(("Final rule", f"Published. The sections below cover the arguments and points made in at least {agency.MANY} "
+            facts_here.append(("Final rule", f"Published. The sections below cover the arguments and points made in at least {bar[d]} "
                                "comments, and those the agency answered. What the agency answered is at the end"))
         else:
             why = "Left out of this run" if args.no_agency else "Not in the data"
@@ -208,9 +211,9 @@ async def main():
         (base / d / f"sentiment{suffix}.json").write_text(json.dumps(
             {"sentiment": mood[0] if mood else None, "reason": mood[1] if mood else None, "stance_counts": stances[d]}, indent=1),
             encoding="utf-8")
-        (base / d / f"report_{args.style}{suffix}.md").write_text(report, encoding="utf-8")
+        (base / d / f"{name}.md").write_text(report, encoding="utf-8")
         (base / d / f"report_arguments{suffix}.md").write_text(writer.render_appendix(title, arguments[d], quote_of), encoding="utf-8")
-        (base / d / f"report_{args.style}{suffix}.json").write_text(json.dumps([
+        (base / d / f"{name}.json").write_text(json.dumps([
             {"where": key[1] if key[1] == "overview" else (section.heading or key[2]), "text": st.text,
              "sources": [[argument_id, k] for argument_id, k in st.sources], "comments": writer.comments_behind(st, by_id[d]),
              "problems": st.problems}
@@ -234,19 +237,19 @@ async def main():
     print("\noverall sentiment (the model's label; the counts are from the data):")
     for d in docket_ids:
         print(f"  {d:26} {(sentiment.get(d) or ('no label',))[0]:10} {stances[d]}")
-    print(f"wrote report_{args.style}{suffix}.md, report_{args.style}{suffix}.json and report_arguments{suffix}.md "
+    print(f"wrote {name}.md, {name}.json and report_arguments{suffix}.md "
           f"in each docket folder under {base}/")
     if answered:
         print(f"\nfinished rules, what the agency answered (report_agency{suffix}.md):")
         print(f"{'docket':26} {'agency points':>14} {'matched':>8} {'points answered':>16} {'accepted':>9} {'widely made, not accepted':>26} "
-              f"{'arguments chosen for the body':>30} {'of them cited':>14} {'their points listed':>20}")
+              f"{'arguments chosen for the body':>30} {'of them cited':>14} {'their points listed':>20} {'widely made = at least':>23}")
         for d, n in answered.items():
             print(f"{d:26} {n['agency_points']:>14} {n['agency_points_matched']:>8} {n['points_answered']:>16} {n['accepted']:>9} "
                   f"{n['widely_made_not_accepted']:>26} {str(n['chosen']) + ' of ' + str(n['arguments']):>30} {n['chosen_cited']:>14} "
-                  f"{str(n['points_listed']) + ' of ' + str(n['points']):>20}")
-        print(f"the body of a finished rule's summary covers arguments and points made in at least {agency.MANY} comments, and those the agency answered")
+                  f"{str(n['points_listed']) + ' of ' + str(n['points']):>20} {str(n['bar']) + ' comments':>23}")
+        print("the body of a finished rule's summary covers arguments and points that are widely made, and those the agency answered")
         print(f"the summary shows up to {agency.ACCEPTED_SHOWN} accepted points and {agency.REJECTED_SHOWN} not accepted; "
-              f"'widely made' means at least {agency.MANY} comments")
+              f"'widely made' is {agency.MANY_SHARE:.0%} of the comments read, and never fewer than {agency.MANY}")
     open_rules = [d for d in docket_ids if d not in answered]
     if open_rules:
         print(f"\ntreated as open rules (no agency answers): {', '.join(open_rules)}")

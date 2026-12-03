@@ -127,3 +127,14 @@ def test_a_finished_rule_lists_only_points_that_are_widely_made_or_answered():
     assert kept["X-1::arg::1"] == {0, 1}   # point 0 is made in three comments; point 1 in one, but the agency answered it
     assert kept["X-1::arg::3"] == set()    # one comment, never matched to an answer
     assert agency.selected_points([], arguments)["X-1::arg::1"] == {0}
+
+
+def test_widely_made_rises_with_the_size_of_the_docket():
+    assert [agency.many(n) for n in (8, 40, 41, 140, 1000)] == [2, 2, 3, 7, 50]
+    arguments, references, matches, rules = make()
+    answers = agency.build(references, matches, arguments, rules)
+    # with a bar of 3 comments, argument 2 (two comments) stays only because the agency answered it
+    assert agency.selected(answers, arguments, 3) == {"X-1::arg::1", "X-1::arg::2", "X-1::arg::4"}
+    assert agency.selected([], arguments, 3) == {"X-1::arg::1"}
+    text = "\n".join(agency.render_summary(answers, arguments, "report_agency.md", 3))
+    assert "Points made in at least 3 comments" in text and "A1.1 Thirty days" in text and "A2.1 Small firms" not in text

@@ -14,6 +14,7 @@ The full record goes to a separate file.
 The answers also decide which arguments the body of a finished rule's summary covers (selected), and which of their
 points (selected_points): those made in several comments and those the agency answered. That is a choice of what to show. The writer is still given only the arguments.
 """
+import math
 from collections import Counter
 from dataclasses import dataclass, field
 
@@ -25,9 +26,15 @@ DISPOSITION = {"accepted": "accepted", "partly_accepted": "accepted in part", "r
                "noted": "noted without change", "unclear": "unclear"}
 ACCEPTED = ("accepted", "partly_accepted")
 QUOTE_CHARS = 400
-MANY = 2             # "widely made": a point made in at least this many comments
+MANY = 2             # "widely made" is never fewer than this many comments
+MANY_SHARE = 0.05    # and at least this share of the comments read, so the bar rises with the size of the docket
 ACCEPTED_SHOWN = 15  # rows shown in the summary; the rest are in the detail file
 REJECTED_SHOWN = 10
+
+def many(comments: int) -> int:
+    """How many comments make an argument or point widely made in a docket with this many comments: 2 up to 40, 7 for 140."""
+    return max(MANY, math.ceil(MANY_SHARE * comments))
+
 
 Source = tuple[str, int | None]  # (argument_id, k) for the k-th point of an argument, counting from 0; None for no point
 
@@ -137,33 +144,33 @@ def accepted_rows(answered: list[Row]) -> list[Row]:
     return [row for row in answered if row.accepted]
 
 
-def rejected_rows(answered: list[Row]) -> list[Row]:
-    """Points made in at least MANY comments that the agency did not accept."""
-    return [row for row in answered if row.rejected and row.comments >= MANY]
+def rejected_rows(answered: list[Row], threshold: int = MANY) -> list[Row]:
+    """Points made in at least threshold comments that the agency did not accept."""
+    return [row for row in answered if row.rejected and row.comments >= threshold]
 
 
-def stats(answers: list[Answer], arguments: list[Argument]) -> dict[str, int]:
+def stats(answers: list[Answer], arguments: list[Argument], threshold: int = MANY) -> dict[str, int]:
     answered = rows(answers, arguments)
     return {
         "agency_points": sum(len(a.points) for a in answers),
         "agency_points_matched": sum(bool(sources) for a in answers for _, sources in a.points),
         "points_answered": len(answered),
         "accepted": len(accepted_rows(answered)),
-        "widely_made_not_accepted": len(rejected_rows(answered)),
+        "widely_made_not_accepted": len(rejected_rows(answered, threshold)),
     }
 
 
-def selected(answers: list[Answer], arguments: list[Argument]) -> set[str]:
-    """The arguments a finished rule's summary covers: made in at least MANY comments, or answered by the agency."""
+def selected(answers: list[Answer], arguments: list[Argument], threshold: int = MANY) -> set[str]:
+    """The arguments a finished rule's summary covers: made in at least threshold comments, or answered by the agency."""
     answered = {source[0] for answer in answers for source in answer.sources}
-    return {a.argument_id for a in ranked(arguments) if len(a.comment_ids) >= MANY or a.argument_id in answered}
+    return {a.argument_id for a in ranked(arguments) if len(a.comment_ids) >= threshold or a.argument_id in answered}
 
 
-def selected_points(answers: list[Answer], arguments: list[Argument]) -> dict[str, set[int]]:
-    """For each argument, the points a finished rule's summary covers: made in at least MANY comments, or answered."""
+def selected_points(answers: list[Answer], arguments: list[Argument], threshold: int = MANY) -> dict[str, set[int]]:
+    """For each argument, the points a finished rule's summary covers: made in at least threshold comments, or answered."""
     answered = {source for answer in answers for source in answer.sources}
     return {a.argument_id: {k for k, point in enumerate(a.points)
-                            if len(point.comment_ids) >= MANY or (a.argument_id, k) in answered}
+                            if len(point.comment_ids) >= threshold or (a.argument_id, k) in answered}
             for a in ranked(arguments)}
 
 
@@ -176,10 +183,10 @@ def _more(n: int, detail_name: str) -> str:
     return f"{n} more {'is' if n == 1 else 'are'} in [{detail_name}]({detail_name})."
 
 
-def render_summary(answers: list[Answer], arguments: list[Argument], detail_name: str) -> list[str]:
+def render_summary(answers: list[Answer], arguments: list[Argument], detail_name: str, threshold: int = MANY) -> list[str]:
     """The short section for the summary: what the agency accepted, and the widely made points it did not accept."""
     answered = rows(answers, arguments)
-    accepted, rejected = accepted_rows(answered), rejected_rows(answered)
+    accepted, rejected = accepted_rows(answered), rejected_rows(answered, threshold)
     out = ["## What the agency answered", "",
            "The final rule has been published. Below are the points the agency accepted, and the most widely made points "
            "it did not accept. A model matched the agency's answers to the points and read each answer, so a row can be "
@@ -193,7 +200,7 @@ def render_summary(answers: list[Answer], arguments: list[Argument], detail_name
     else:
         out += ["No accepted point was matched.", ""]
     out += ["### Widely made, not accepted", "",
-            f"Points made in at least {MANY} comments, most widely made first.", ""]
+            f"Points made in at least {threshold} comments, most widely made first.", ""]
     if rejected:
         out += _table(rejected[:REJECTED_SHOWN])
         if len(rejected) > REJECTED_SHOWN:

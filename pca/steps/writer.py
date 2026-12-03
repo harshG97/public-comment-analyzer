@@ -32,7 +32,7 @@ from pca.schemas import Argument
 
 SECTION_ARGUMENTS = 60   # most arguments shown in one sections call; the rest appear only in the appendix
 OVERVIEW_ARGUMENTS = 15  # the overview sees this many of the most widely made arguments
-POINTS_SHOWN = 12        # points listed under an argument in the prompt, and so the most it can cite
+POINTS_SHOWN = 12        # points listed under an argument in the prompt, unless the caller chooses the points itself
 _SOURCE = re.compile(r"^\s*(\d+)(?:\.(\d+))?\s*$")
 
 _STATEMENT = {
@@ -105,11 +105,6 @@ def commenter_tags(arguments: list[Argument]) -> dict[str, str]:
     return tags
 
 
-def capped(points: dict[str, set[int]] | None) -> dict[str, set[int]] | None:
-    """At most POINTS_SHOWN points per argument, the first ones. points: argument_id -> the points to show."""
-    return None if points is None else {i: set(sorted(ks)[:POINTS_SHOWN]) for i, ks in points.items()}
-
-
 def describe(argument: Argument, number: int | None = None, only: set[int] | None = None,
              tags: dict[str, str] | None = None) -> str:
     """One argument as the writer and the report check see it.
@@ -136,7 +131,7 @@ def describe(argument: Argument, number: int | None = None, only: set[int] | Non
 
 
 def listing(arguments: list[Argument], with_tags: bool = False, points: dict[str, set[int]] | None = None) -> str:
-    """points: argument_id -> the points to list under it. Without it the first POINTS_SHOWN of each are listed."""
+    """points: argument_id -> the points to list under it, all of them. Without it the first POINTS_SHOWN of each are listed."""
     tags = commenter_tags(arguments) if with_tags else None
     return "\n".join(f"[{number}] " + describe(argument, number, None if points is None else points.get(argument.argument_id, set()), tags)
                      for number, argument in enumerate(arguments, start=1))
@@ -192,7 +187,7 @@ def build_request(arguments: list[Argument], kind: str, rule: str = "", topic: s
     request = Request(
         model=model,
         system=load_prompt(settings["prompt"]),
-        user=f"{header}\n{instruction}\n\nARGUMENTS\n{listing(shown, settings['tags'], capped(points))}".strip(),
+        user=f"{header}\n{instruction}\n\nARGUMENTS\n{listing(shown, settings['tags'], points)}".strip(),
         schema=SCHEMAS[kind],
         purpose=f"writer_{kind}",
         max_tokens=16000,
@@ -237,7 +232,6 @@ def parse(result: Result | None, kind: str, shown: list[Argument], points: dict[
     """
     if result is None or not result.ok:
         return []
-    points = capped(points)
     if kind == "overview":
         statements = _statements(result.data.get("statements"), shown, points)
         return [Section(heading="", statements=statements)] if statements else []
