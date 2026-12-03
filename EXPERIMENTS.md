@@ -538,6 +538,18 @@ One statement removed in all eight reports (a quantity word). Cost of both runs 
 - **A closer look at the largest points.** The one gap in the table, count error at support 101+, holds up sample by sample: over the 50 samples the median error averages 16.7% for random, 14.5% stratified by MiniLM, 12.5% by Harrier and 10.9% by Gemma, and Gemma's sample beats random's for the same seed in 42 of 50 (middle halves 9.3-12.5% against 12.9-19.4%). At support 21 to 100 there is no difference (35 to 36% for all; Gemma better in 28 of 50). So stratifying by Gemma makes the counts of the most widely made points about a third more precise, and does nothing for coverage, for small points or for stance shares.
 - **Decision.** Pending. Random sampling is good enough; Gemma would sharpen the headline counts of a sampled docket at no API cost, for a gated model, a 0.6 GB download and about 5 minutes of embedding per 16,000 comments. Consider showing sampled counts with less precision where few sampled comments stand behind them.
 
+### 40. The full ICEB-2025-0001 run
+
+- **Run.** `run_docket.py ICEB-2025-0001 --name ice --bucket featured --strata 10 --embed-model gemma`, in two parts. The first read the sampled docket (749 attachments, 532 form letters and 2,211 long typed comments in full, and 1,000 of 15,817 short typed comments spread over 10 Gemma groups), listed and matched the agency's 782 points, and ran clustering rounds 1 to 3. It stopped before round 4, which with Sonnet assigning 45,293 claims needed $11.87 against $2.51 left. The second part (`--assign-model haiku`) finished with Haiku assigning claims, everything before it from the cache.
+- **Cost.** $19.08 in the ledger, roughly: reading $9, matching $2, clustering $7.5 (listing points and grouping and joining arguments, all on Sonnet, most of it; assigning claims on Haiku under $0.60), report $0.40. The breakdown is approximate: the slice test with piles by embedding ran in the same bucket the same morning.
+- **Result.** 45,293 claims; 26 topics; 1,985 points in 221 arguments; 9.1% of claims fit no point. Report of 3,768 words, sentiment "against" (about 20,000 of 22,000 comments oppose). Counts carry ranges ("about 3,700 comments, likely 3,400 to 4,000") 38 times and only a size ("a few dozen") 17 times.
+- **What went wrong.**
+  - The projection: the $15 of entry 34 assumed Haiku assigning and low effort, and the command given left them out; and the docket gave 45,293 claims, not the 30,000 projected. Haiku is priced at a twentieth of Sonnet ($0.10 against $2.00 per million input tokens), so assigning claims is cheap with Haiku and the largest cost with Sonnet.
+  - Joining arguments across topics ran in about 25 steps of 3 calls: with more than 100 arguments, the loop goes on while any step joins anything, and every step regroups all the arguments. This is the weakness noted in entry 38, and it cost most of the $3.74.
+  - Listing the points of one topic ("Alternative admission-period and extension designs", 883 claims, 2% of the total) failed four times, so its claims are in no argument. The rest of the unplaced claims come from Haiku's looser assignment.
+  - A sampled docket's writer requests changed from run to run: counts summed decimal weights over a set, whose order varies between runs, so nearly tied arguments could swap places in what the writer is shown. Fixed (weights summed in a fixed order); 7 of the report's 19 writer calls can no longer be reused.
+- **Decision.** The report is kept as it is. Featured has $0.05 left.
+
 ## Choices made without an experiment
 
 | Choice | Why | Open risk |
