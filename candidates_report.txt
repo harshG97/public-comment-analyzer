@@ -1,0 +1,45 @@
+downloading benchmark/benchmark_dockets_558.jsonl
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+downloading feature_analysis_summary.csv.gz
+downloading raw_text/bulk_downloads_all_text.csv.gz
+downloading raw_text/public_submission_all_text.csv.gz
+downloading raw_text/public_submissions_all_text.csv.gz
+downloading raw_text/public_submission_2_all_text.csv
+downloading raw_text/public_submission_3_all_text.csv
+downloading raw_text/proposed_rule_all_text.csv.gz
+downloading raw_text/proposed_rule_2_all_text.csv.gz
+downloading raw_text/proposed_rules_all_text.csv.gz
+downloading raw_text/rule_all_text.csv.gz
+downloading raw_text/rule_2_all_text.csv.gz
+downloading raw_text/rule_3_all_text.csv.gz
+downloading raw_text/rules_all_text.csv.gz
+scanning raw_text/bulk_downloads_all_text.csv.gz
+scanning raw_text/public_submission_all_text.csv.gz
+scanning raw_text/public_submissions_all_text.csv.gz
+scanning raw_text/public_submission_2_all_text.csv
+scanning raw_text/public_submission_3_all_text.csv
+scanning raw_text/proposed_rule_all_text.csv.gz
+scanning raw_text/proposed_rule_2_all_text.csv.gz
+scanning raw_text/proposed_rules_all_text.csv.gz
+scanning raw_text/rule_all_text.csv.gz
+scanning raw_text/rule_2_all_text.csv.gz
+scanning raw_text/rule_3_all_text.csv.gz
+scanning raw_text/rules_all_text.csv.gz
+wrote data/candidates.csv
+
+benchmark dockets: 558
+with any comment text found: 22
+with text for at least 90% of comments: 4
+with a final rule text over 5,000 chars: 41
+with 5+ 'Response:' markers: 12
+with 10+ commenter mentions: 34
+clusters per docket: p25=6 median=13 p75=83 p90=981 max=93359
+
+CANDIDATES (text present, response section present, 5 to 100 clusters): 0
+  clusters in candidates: 0
+  comment characters in candidates: 0 (about 0 tokens)
+
+comments with attachment files: 3358
+  of those, canonical_text is much longer than the typed comment: 3115 (if high, attachment text is included)
+
+first 15 candidates:

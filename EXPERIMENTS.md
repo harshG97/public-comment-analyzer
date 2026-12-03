@@ -1,0 +1,161 @@
+# Experiment log
+
+*A running record of what was tried, what came out, and what was decided. Newest entries at the bottom. `RESULTS.md` holds the current results; this file holds the path to them, including the dead ends.*
+
+**How to use it.** Add an entry after every run that informs a decision: the question, what was run, the numbers, the decision, the cost. Keep the numbers even when the idea is dropped.
+
+**What is and is not saved.** Every model reply and its cost is in `.cache/pca.db`. The files under `data/runs/<list>/` hold only the latest run for each docket list, so the tables below are the only record of earlier runs. Prompts were edited in place and the project is not under version control, so the exact code behind entries 1 to 16 cannot be checked out again. Committing after each experiment would fix that from here on.
+
+All runs are from 2 December 2026. "Dev set" is the five small dockets in `dev_small.txt` (75 comments, 141 scored reference points) unless stated. Recall is pooled over reference points.
+
+## Summary
+
+| # | Question | Outcome | Decision |
+|---|---|---|---|
+| 1 | Can Haiku build the reference from the final rule? | Yes, after splitting passages into single points | Haiku builds the reference |
+| 2 | Is the first recall comparison fair? | No. Near-duplicate claims crowded the judge's shortlist | Shortlist drawn per configuration |
+| 3 | How should two readers be merged? | Replacing coarse claims with finer ones lost matches | Keep every Sonnet claim, drop exact-evidence duplicates |
+| 4 | Was the single call held back by low effort, or by the model? | Effort: about 10 points. Opus: no better than Sonnet | Baseline at default effort, no Opus |
+| 5 | Should the second reader be a second Sonnet? | No gain over Haiku, 17 times the cost | Keep Haiku |
+| 6 | Why are 45 reference points matched by nothing? | One 1.43-million-character comment, read only to 32,000 | Letter first, read in parts, cap 160,000 |
+| 7 | Is the baseline given the same text? | It was not. With the same text it ties the readers on small dockets | Baseline always gets the same text |
+| 8 | Does the single call hold up at 140 comments? | No: 72% against 92% | Evaluate across docket sizes |
+| 9 | Held-out evaluation, 17 dockets | Gap of 7, 12 and 30 points by size | Headline result |
+| 10 | Can a verifier tell which claims are faithful? | Unsupported: almost none. "Partial": unreliable | Four labels, give the rule's title |
+| 11 | Do two verifier models agree on "overstated"? | No | Ask a person |
+| 12 | Hand labels: judge and verifier | Judge 14 of 15. Verifiers far stricter than the person | Judge kept. Try other verifiers |
+| 13 | Does a stronger model or a new prompt fix the verifier? | Opus 17 of 20. Others 12 or 13 | Opus verifies, on samples |
+| 14 | How faithful are the claims? | About 1 in 20 misreports, for both methods | Recall result stands. No repair loop |
+| 15 | Clustering, first design | Splits one position across many arguments | Ask for coarser arguments |
+| 16 | Clustering, coarser arguments | A fifth of claims fit nothing | Points first, then arguments |
+| 17 | Clustering, points then arguments | Running | |
+
+## Entries
+
+### 1. Building the reference from the final rule
+
+- **Question.** Can a cheap model find the agency's summaries of comments in a final rule?
+- **Run.** Haiku 5.5 over the final rules of the five dev dockets, marking sentence numbers.
+- **Result.** First attempt: 88 items, many holding several points each. After changing the output to a list of points per passage: 88 passages, 149 points, one misplaced sentence in 88 passages.
+- **Decision.** Haiku builds the reference. Each point records who raised it; only points from the public or with no stated source are scored. Cost about $0.03.
+
+### 2. First recall comparison, and the shortlist
+
+- **Question.** Do the per-comment readers beat one call over the docket?
+- **Run.** Haiku and Sonnet readers, and a single Sonnet call at low effort. One shortlist of the 12 most similar claims per reference point, drawn from all configurations together.
+- **Result.** Near-identical claims from different configurations filled the shortlist and pushed other configurations' claims out, so the comparison was biased. After drawing six per configuration: single call 55.3%, Haiku reader 61.7%, Sonnet reader 66.0%, both readers 65.2%.
+- **Decision.** Shortlist per configuration. The reader prompt was also changed here to judge stance toward the proposal, not the status quo.
+
+### 3. Merge rule
+
+- **Question.** Why did both readers score below Sonnet alone?
+- **Run.** Four merge rules replayed on the same judgments, at no cost.
+- **Result.** Sonnet only 66.0% (375 claims). Keep the finer reading, the rule then in use, 65.2% (440). Keep everything except exact-evidence duplicates 67.4% (597). Keep everything 69.5% (770).
+- **Decision.** Keep every Sonnet claim and add each Haiku claim that cites a different set of sentences. The second reader was worth about 1.4 points here.
+
+### 4. Effort and model strength for the single call
+
+- **Question.** Was the baseline weak because of its settings?
+- **Run.** Single call at low effort, at default effort, and with Opus 5.5.
+- **Result.** Low effort 53.9% ($0.23). Default effort 63.8% ($0.25). Opus 61.7% ($0.50). Readers in the same run: Haiku 61.0%, Sonnet 63.1%, both 64.5%.
+- **Decision.** The baseline runs at default effort. Opus is not used for it.
+- **Side finding.** The Sonnet reader's claims had not changed, yet its score moved from 93 matched points to 89, because the judge's candidate list had changed.
+
+### 5. A second Sonnet as the second reader
+
+- **Question.** Would two readers of equal strength do better than Sonnet plus Haiku?
+- **Run.** A second Sonnet reader with a provision-first prompt (`prompts/reader_provisions.md`), merged with the first.
+- **Result.** Sonnet plus Haiku matched 90 of 141 points, two Sonnets 92. Claims found by only one reader: 36 of 597 against 13 of 510. 219 of the second Sonnet's 354 claims cited exactly the same sentences as the first. Second reader cost: $0.02 against $0.34.
+- **Decision.** Keep Haiku. It is the more independent second opinion.
+- **Side finding.** Scores of unchanged configurations fell again as the judge's list grew (Haiku reader 86 to 78 points). Led to entry 6's judge change.
+
+### 6. Long comments
+
+- **Question.** Why were 45 of 141 reference points matched by no method?
+- **Run.** Inspection, then a rebuild. 35 of the 45 were in one docket and traced to one comment: 1.43 million characters in 12 attachments, with the commenter's letter last. The 32,000-character cap kept only exhibits.
+- **Change.** Attachments ordered so the commenter's own documents come first. Comments read in parts of 32,000 characters, up to 160,000. Judge changed to one call per source of claims.
+- **Result.** Single call (still capped at 32,000) 66.0%. Haiku reader 74.5%. Sonnet reader 80.9%. Both readers 82.3%. On the long-comment docket: 50.7%, 66.7%, 77.3%, 80.0%. On the other four dockets every method was between 83% and 85%. Points matched by nothing fell to 21. Cost $0.80.
+- **Decision.** Letter first, parts, cap of 160,000 characters.
+
+### 7. The same text for the baseline
+
+- **Question.** Was the gap in entry 6 the method, or the text each method saw?
+- **Run.** The single call given the same 160,000 characters per comment.
+- **Result.** 83.7% overall and 84.0% on the long-comment docket, level with both readers at 82.3%.
+- **Decision.** The baseline always gets the same text. On small dockets one call is as good as the readers. Cost about $0.25.
+
+### 8. Scale test
+
+- **Question.** Does the single call keep up on larger dockets?
+- **Run.** Two dockets of 140 comments each (`scale_small.txt`, 61 scored points).
+- **Result.** Single call 72.1%, Haiku reader 78.7%, Sonnet reader 85.2%, both readers 91.8%. The single call wrote 1.8 claims per comment against 4.0 for the Sonnet reader, with output room to spare. Both prompts fitted in one call (about 127,000 and 133,000 tokens).
+- **Decision.** The evaluation set must cover docket sizes. Cost $1.47.
+
+### 9. Held-out evaluation
+
+- **Run.** 17 dockets drawn at random within three size groups (`eval_mixed.txt`), 959 comments, 1,235 scored points.
+- **Result.** Small: single call 78.7%, both readers 85.5%. Medium: 79.7%, 91.8%. Large: 60.5%, 90.0%. All: 68.5%, 89.6%. Both readers beat the single call on 13 dockets, tied on 3, lost on 1.
+- **Decision.** This is the headline result. Full tables in `RESULTS.md`. Cost $17.79.
+
+### 10. Verifier, first version
+
+- **Question.** Do the claims hold up against the sentences they cite?
+- **Run.** Sonnet and Haiku verifiers on 950 dev claims, three labels: supported, partial, unsupported.
+- **Result.** Unsupported: 2 claims by Sonnet, 3 by Haiku. Partial: about a quarter of all claims. The two agreed on 72% of claims and ranked the methods in opposite order. "Partial" mixed three things: naming the rule, evidence in the next sentence, and a real misreport.
+- **Decision.** Tell the verifier the rule's title, and split partial into "citation" and "overstated". Cost $0.48.
+
+### 11. Verifier, four labels
+
+- **Run.** Same 950 claims, both models.
+- **Result.** Unsupported still near zero. Overstated: Sonnet 12.7% for the single call and 18.8% for both readers; Haiku 12.7% and 9.3%. Sonnet flagged 166 claims, Haiku 105, both 49.
+- **Decision.** The models disagree on where "overstated" begins, so ask a person. Cost $0.49.
+
+### 12. Hand labels
+
+- **Run.** 20 claims for the verifier and 15 pairs for the judge, labelled with the models' answers hidden.
+- **Result.** Judge: same label on 12 of 15, and agreement on same against not-same on 14 of 15. Verifier: the person marked 18 supported, 1 citation, 1 overstated. Sonnet matched on 10 of 20 and Haiku on 8.
+- **Caveat.** 12 of the judge pairs and 8 of the verifier claims were talked through before labelling.
+- **Decision.** The judge's prompt is left alone. Neither verifier is usable as a filter.
+
+### 13. Verifier models and prompts against the labels
+
+- **Run.** Haiku, Sonnet at low and default effort, and Opus, each with the current prompt and a rewritten one, on the 20 labelled claims.
+- **Result.** Same label as the person, current prompt then rewritten: Haiku 9 and 13, Sonnet low effort 12 and 13, Sonnet default effort 12 and 13, Opus 17 and 17. Opus's two flags were both arguable. One claim was missed by seven of the eight variants.
+- **Decision.** Opus is the verifier, used on samples because of its cost. For the pipeline: a cheap model screens, Opus checks what it flags (not built). Cost $0.64.
+
+### 14. How faithful are the claims?
+
+- **Run.** Opus on a random sample of 600 claims from the evaluation set, 100 per method per size group.
+- **Result.** Claims that misreport the commenter: single call 4.5% (plus or minus 2.5), both readers 6.0% (plus or minus 3.0). Unsupported: 2 of 602.
+- **Decision.** The readers' extra claims are not less faithful, so the recall result stands. No repair loop. Cost $1.75.
+
+### 15. Clustering, first design
+
+- **Question.** Can claims be grouped into the distinct arguments made?
+- **Run.** Sonnet lists the arguments in a pile of claims, Haiku assigns each claim to one. Dockets over 150 claims split into topics first.
+- **Check.** Pairs of claims the judge matched to the same agency point should share an argument; pairs matched to different points should not.
+- **Result.** 721 claims became 307 arguments. 1.2% of claims fitted none. Kept apart 99.6%. Kept together 50.7%. One docket's 247 claims were cut into 21 topics. Some arguments had the wrong stance.
+- **Decision.** Ask for arguments by position with reasons listed; take stance from the claims; fewer, larger topics. Cost $0.51.
+
+### 16. Clustering, coarser arguments
+
+- **Result.** 121 arguments. Kept together 58.5%, kept apart 97.3%. But 20.4% of claims fitted no argument, and Haiku filed some claims under arguments they do not make.
+- **Decision.** Separate the two jobs: list fine-grained points, assign claims to points with Sonnet, then group the points into arguments. Cost $0.31.
+
+### 17. Clustering, points then arguments
+
+- Running.
+
+## Choices made without an experiment
+
+| Choice | Why | Open risk |
+|---|---|---|
+| Word-overlap (TF-IDF) shortlist for the judge, not embeddings | No extra dependency | A match with no shared words is missed. The miss rate is unmeasured |
+| Readers at low effort | Cost | Default effort was worth 10 points to the single call and has not been tried on the readers |
+| Provisions not used to split claims for clustering | Most claims are tied to no provision (3,189 of 3,434 in the largest docket) | None seen yet |
+| Evaluation set rebuilt across sizes after the dev results | Small dockets are where the methods tie | The size groups were chosen after seeing dev data, though the dockets in them were drawn at random and not used before |
+| Reference points that bundle several requests are scored as one | Not noticed until the hand labels | Flatters recall slightly for every method. How common it is has not been counted |
+
+## Spend
+
+$28.17 of $65 after entry 16: development $8.44, evaluation $19.74.

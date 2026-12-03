@@ -1,0 +1,47 @@
+dockets selected (5 to 100 clusters): 425
+  downloaded 50 of 425 dockets
+  downloaded 100 of 425 dockets
+  downloaded 150 of 425 dockets
+  downloaded 200 of 425 dockets
+  downloaded 250 of 425 dockets
+  downloaded 300 of 425 dockets
+  downloaded 350 of 425 dockets
+  downloaded 400 of 425 dockets
+wrote data/mirrulations_report.csv
+
+dockets checked: 425
+found in Mirrulations (any comment file): 425
+with 90%+ of DOCKET's comment IDs present: 424
+with a final rule document: 425
+with final rule text over 5,000 chars: 417
+with signs of a response-to-comments section: 257
+
+USABLE DOCKETS (comments present, final rule with responses): 256
+  comments in them: 6176
+  typed comment text: 4,639,035 chars (about 1,159,758 tokens)
+  attachment text:    333,266,931 chars (about 83,316,732 tokens)
+  by agency: [('FAA', 106), ('EPA', 51), ('FWS', 30), ('CMS', 23), ('APHIS', 12), ('FDA', 9), ('AMS', 8), ('DOE', 3), ('FSIS', 3), ('NHTSA', 3), ('OSHA', 2), ('USCBP', 2), ('DHS', 1), ('ICEB', 1), ('MSHA', 1), ('NOAA', 1)]
+
+first 20 usable dockets:
+  AMS-FGIS-19-0062: comments=10 final_rule_chars=55818 response=5 commenter=18 stance=0
+  AMS-FTPP-21-0015: comments=6 final_rule_chars=62508 response=0 commenter=60 stance=2
+  AMS-NOP-18-0051: comments=12 final_rule_chars=34676 response=0 commenter=17 stance=3
+  AMS-NOP-19-0106: comments=59 final_rule_chars=65102 response=0 commenter=28 stance=2
+  AMS-NOP-21-0060: comments=45 final_rule_chars=55399 response=0 commenter=29 stance=8
+  AMS-SC-17-0002: comments=19 final_rule_chars=77712 response=0 commenter=31 stance=0
+  AMS-SC-20-0014: comments=29 final_rule_chars=26944 response=0 commenter=10 stance=0
+  AMS-ST-19-0004: comments=6 final_rule_chars=81065 response=14 commenter=42 stance=2
+  APHIS-2008-0076: comments=61 final_rule_chars=215000 response=0 commenter=289 stance=9
+  APHIS-2013-0055: comments=11 final_rule_chars=45992 response=0 commenter=43 stance=4
+  APHIS-2015-0101: comments=10 final_rule_chars=48164 response=0 commenter=33 stance=1
+  APHIS-2016-0033: comments=28 final_rule_chars=88700 response=0 commenter=74 stance=3
+  APHIS-2016-0034: comments=7 final_rule_chars=23066 response=0 commenter=33 stance=1
+  APHIS-2016-0050: comments=12 final_rule_chars=18290 response=0 commenter=22 stance=1
+  APHIS-2016-0099: comments=14 final_rule_chars=25722 response=0 commenter=26 stance=0
+  APHIS-2017-0065: comments=5 final_rule_chars=24835 response=0 commenter=21 stance=1
+  APHIS-2018-0041: comments=24 final_rule_chars=50209 response=0 commenter=76 stance=5
+  APHIS-2018-0062: comments=12 final_rule_chars=88850 response=0 commenter=17 stance=1
+  APHIS-2019-0001: comments=55 final_rule_chars=56451 response=0 commenter=74 stance=5
+  APHIS-2020-0101: comments=70 final_rule_chars=32638 response=0 commenter=30 stance=2
+
+not found in Mirrulations (0), first 15: []

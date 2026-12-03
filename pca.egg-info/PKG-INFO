@@ -1,0 +1,11 @@
+Metadata-Version: 2.4
+Name: pca
+Version: 0.1.0
+Summary: Multi-agent public comment analyzer for U.S. federal rules
+Requires-Python: >=3.10
+Requires-Dist: pydantic>=2.7
+Requires-Dist: boto3>=1.34
+Requires-Dist: huggingface_hub>=0.24
+Requires-Dist: anthropic>=0.40
+Provides-Extra: dev
+Requires-Dist: pytest>=8; extra == "dev"

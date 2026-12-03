@@ -1,0 +1,44 @@
+sample comments: 10
+
+=== 1. Models visible to this key
+  claude-haiku-5-5: yes
+  claude-sonnet-5-5: yes
+  claude-opus-5-5: yes
+
+=== 2. Characters per token (free endpoint)
+  median characters per token on comment text: 3.05 (the plan assumed 4.0)
+  test-set comment tokens at this ratio: 2.19M (plan assumed 1.67M)
+
+=== 3. One reader call per model
+  haiku, thinking off, effort low
+    stop_reason=end_turn sentence ids valid=True usage=Usage(cache_creation=CacheCreation(ephemeral_1h_input_tokens=0, ephemeral_5m_input_tokens=0), cache_creation_input_tokens=0, cache_read_input_tokens=0, inference_geo='global', input_tokens=1600, output_tokens=311, output_tokens_details=OutputTokensDetails(thinking_tokens=0), server_tool_use=None, service_tier='standard', speed='standard')
+    rate limits: {'anthropic-ratelimit-input-tokens-limit': '2000000', 'anthropic-ratelimit-output-tokens-limit': '400000', 'anthropic-ratelimit-requests-limit': '4000', 'anthropic-ratelimit-tokens-limit': '2400000'}
+    first claim: The sentence in the Initial Regulatory Flexibility Act Analysis about five first handlers and the majority being small entities is unclear i | modify | [3, 4]
+    mean per call: in=3114 out=507 claims=6.3 cost=$0.00056 (batch $0.00028)
+  sonnet, thinking between_tools, effort low
+    stop_reason=end_turn sentence ids valid=True usage=Usage(cache_creation=CacheCreation(ephemeral_1h_input_tokens=0, ephemeral_5m_input_tokens=0), cache_creation_input_tokens=0, cache_read_input_tokens=0, inference_geo='global', input_tokens=1600, output_tokens=333, output_tokens_details=OutputTokensDetails(thinking_tokens=0), server_tool_use=None, service_tier='standard', speed='standard')
+    rate limits: {'anthropic-ratelimit-input-tokens-limit': '2000000', 'anthropic-ratelimit-output-tokens-limit': '400000', 'anthropic-ratelimit-requests-limit': '4000', 'anthropic-ratelimit-tokens-limit': '2400000'}
+    first claim: The sentence in the Initial Regulatory Flexibility Act Analysis about five first handlers of fresh mangos and the majority handling under $7 | oppose | [3, 4, 5]
+    mean per call: in=3114 out=454 claims=5.3 cost=$0.01076 (batch $0.00538)
+  sonnet, defaults (adaptive thinking, effort high)
+    stop_reason=end_turn sentence ids valid=True usage=Usage(cache_creation=CacheCreation(ephemeral_1h_input_tokens=0, ephemeral_5m_input_tokens=0), cache_creation_input_tokens=0, cache_read_input_tokens=0, inference_geo='global', input_tokens=1601, output_tokens=193, output_tokens_details=OutputTokensDetails(thinking_tokens=0), server_tool_use=None, service_tier='standard', speed='standard')
+    rate limits: {'anthropic-ratelimit-input-tokens-limit': '2000000', 'anthropic-ratelimit-output-tokens-limit': '400000', 'anthropic-ratelimit-requests-limit': '4000', 'anthropic-ratelimit-tokens-limit': '2400000'}
+    first claim: The Initial Regulatory Flexibility Act Analysis sentence about five first handlers of fresh mangos and the majority handling under $7.5 mill | modify | [3, 4, 5, 6, 7]
+    mean per call: in=3115 out=388 claims=4.3 cost=$0.01011 (batch $0.00505)
+  opus, effort low (thinking cannot be turned off)
+    stop_reason=end_turn sentence ids valid=True usage=Usage(cache_creation=CacheCreation(ephemeral_1h_input_tokens=0, ephemeral_5m_input_tokens=0), cache_creation_input_tokens=0, cache_read_input_tokens=0, inference_geo='global', input_tokens=1601, output_tokens=163, output_tokens_details=OutputTokensDetails(thinking_tokens=0), server_tool_use=None, service_tier='standard', speed='standard')
+    rate limits: {'anthropic-ratelimit-input-tokens-limit': '2000000', 'anthropic-ratelimit-output-tokens-limit': '400000', 'anthropic-ratelimit-requests-limit': '4000', 'anthropic-ratelimit-tokens-limit': '2400000'}
+    first claim: The IRFA sentence about five first handlers of fresh mangos being mostly small entities is ambiguous and could be read two different ways. | modify | [3, 4, 5, 6, 7]
+    mean per call: in=1601 out=163 claims=2.0 cost=$0.00966 (batch $0.00483)
+
+=== 4. Batch API
+  submitted msgbatch_01MAYvmiYxbPjWPMo6SzYuos, status=in_progress
+  status=ended counts=MessageBatchRequestCounts(canceled=0, errored=0, expired=0, processing=0, succeeded=2)
+    check-1: succeeded
+    check-2: succeeded
+
+=== 5. What this means for the test run (batch prices)
+  haiku, thinking off, effort low: $0.36 for 1258 comments
+  sonnet, thinking between_tools, effort low: $6.77 for 1258 comments
+  sonnet, defaults (adaptive thinking, effort high): $6.36 for 1258 comments
+  opus, effort low (thinking cannot be turned off): $6.08 for 1258 comments

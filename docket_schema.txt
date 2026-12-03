@@ -1,0 +1,743 @@
+
+=== benchmark/benchmark_dockets_558.jsonl
+  docket_id: FAA-2017-1024
+  n_units: 47
+  --
+  docket_id: EPA-HQ-OAR-2017-0091
+  n_units: 15
+  --
+
+=== benchmark/proposed_rule_provisions_558.jsonl
+  doc_id: AMS-NOP-17-0080-0001
+  docket_id: AMS-NOP-17-0080
+  agency: AMS
+  title: National Organic Program: National List of Allowed and Prohibited Substances for 2017 NOSB Recommendations (Livestock and Handling)
+  n_units: 5
+  units: [{"id": 1, "section": "§ 205.603(b)", "obligation_text": "Synthetic substances allowed for use in organic livestock production.", "actor": "organic livestock pr... [2549 chars]
+  input_tokens: 2276
+  output_tokens: 4064
+  error: null
+  --
+
+=== benchmark/real_claims_matched_to_provisions_558.jsonl.gz
+  docket_id: DHS-2019-0049
+  claim_id: DHS-2019-0049::360__2
+  cluster_uid: DHS-2019-0049::360
+  unit_id: DHS-2019-0049::DHS-2019-0049-0001::1
+  unit_section: § 19.3(e)
+  unit_type: obligation
+  unit_summary: Carry out eligible activities in accordance with all program requirements and other applicable requirements, subject to reasonable religious accommodations.
+  claim_text: The proposed rule clarifies that a religious organization's eligibility to participate in contract or grant application processes or provide services through Ag... [274 chars]
+  llm_label: 1
+  --
+  docket_id: DHS-2019-0049
+  claim_id: DHS-2019-0049::361__5
+  cluster_uid: DHS-2019-0049::361
+  unit_id: DHS-2019-0049::DHS-2019-0049-0001::1
+  unit_section: § 19.3(e)
+  unit_type: obligation
+  unit_summary: Carry out eligible activities in accordance with all program requirements and other applicable requirements, subject to reasonable religious accommodations.
+  claim_text: The Proposed Rule allows entities to make participation in religious activities mandatory for beneficiaries of DHS-funded voucher programs
+  llm_label: 1
+  --
+
+=== benchmark/commenter_org_type_lookup_558.csv.gz
+  columns (5): ['year', 'cluster_uid', 'org_type', 'primary_frame', 'agency']
+  year: 2018.0
+  cluster_uid: AMS-NOP-17-0080::0
+  org_type: corporation
+  primary_frame: environmental
+  agency: ams
+  --
+  year: 2018.0
+  cluster_uid: AMS-NOP-17-0080::1
+  org_type: ngo_advocacy
+  primary_frame: other
+  agency: ams
+  --
+
+=== deontic_units/analysis_dataset_audited_v3.jsonl
+  unit_id: AMS-AMS-15-0044::AMS-AMS-15-0044-0001::1
+  docket_id: AMS-AMS-15-0044
+  doc_id: AMS-AMS-15-0044-0001
+  agency: AMS
+  unit_type: prohibition
+  unit_modal: shall_not
+  unit_section: § 56.40(c)(2)
+  unit_summary: Eggs identified with grademarks must not possess any undesirable odors or flavors.
+  unit_text: Not possess any undesirable odors or flavors;
+  unit_text_len: 45
+  is_sub_unit: false
+  sub_unit_type: null
+  survival_status: survived
+  changed: false
+  matched_final_unit_id: AMS-AMS-15-0044::AMS-AMS-15-0044-0003::1
+  n_specific_claims: 0
+  n_generalist_claims: 0
+  n_total_claims: 0
+  n_specific_clusters: 0
+  n_generalist_clusters: 0
+  n_total_clusters: 0
+  n_total_weighted: 0
+  has_comments: false
+  top_specific_claims: []
+  top_generalist_claims: []
+  n_proposed_in_docket: 6
+  n_final_in_docket: 4
+  --
+
+=== deontic_units/comment_anticipation_benchmark_gpt5mini.jsonl
+  docket_id: FAA-2017-1024
+  n_units: 47
+  raw_output: [P1] The deadline in § 39.13(a) requiring FAA to receive public comments by Jan 19, 2018 is unreasonably short given the complexity of the AD; request extension... [14319 chars]
+  parsed_claims: [{"provision_idx": 1, "claim_text": "The deadline in § 39.13(a) requiring FAA to receive public comments by Jan 19, 2018 is unreasonably short given the complex... [20031 chars]
+  n_generated: 51
+  input_tokens: 3298
+  output_tokens: 2919
+  reasoning_tokens: 0
+  n_actual_claims: 138
+  n_commented_units: 22
+  unit_overlap: 38
+  gen_units_targeted: 47
+  actual_units_targeted: 38
+  unit_recall: 1.0
+  gen_direction_dist: {"modify": 36, "request (modify)": 4, "request clarification (inform)": 1, "inform": 6, "request/modify": 1, "require (modify)": 1, "support": 2}
+  actual_direction_dist: {"modify": 97, "exempt": 10, "oppose": 2, "inform": 2}
+  gen_argument_dist: {"procedural": 44, "legal": 2, "technical": 3, "economic": 1, "environmental (normative) -> but must choose from given categories: normative": 1}
+  actual_argument_dist: {"procedural": 19, "technical": 84, "experiential": 8}
+  sample_claims: ["The deadline in § 39.13(a) requiring FAA to receive public comments by Jan 19, 2018 is unreasonably short given the complexity of the AD; request extension of... [1020 chars]
+  --
+
+=== deontic_units/match2_llm_labeled.jsonl
+  docket_id: DHS-2023-0006
+  claim_id: DHS-2023-0006::15__5
+  unit_id: DHS-2023-0006::DHS-2023-0006-0002::1
+  claim_text: The proposed rule would gut religious accommodation protections for faith-based organizations partnering with the agencies to serve beneficiaries, contrary to l... [186 chars]
+  unit_section: § 3474.15(b)(1)
+  unit_type: permission
+  unit_summary: Faith-based organizations may contract with grantees/subgrantees on same basis as other private organizations.
+  cluster_uid: DHS-2023-0006::15
+  n_comments: 1
+  bi_enc_score: 0.5869760513305664
+  ce_score_v1: 0.49400779604911804
+  ce_score_v2: 0.2985101342201233
+  llm_label: 1
+  input_tokens: 255
+  output_tokens: 138
+  --
+
+=== deontic_units/modification_change_types_v4.jsonl
+  docket_id: AMS-DA-14-0095
+  proposed_unit_id: AMS-DA-14-0095::AMS-DA-14-0095-0003::36
+  final_unit_id: AMS-DA-14-0095::AMS-DA-14-0095-0049::60
+  section_proposed: § 1051.10(a)(5)
+  section_final: § 1051.10(a)(5)(i)
+  unit_type: condition
+  label: threshold_or_scope_looser
+  reason: removal of clause (ii) prohibiting marketing as Class I to non-pool distributing plants (narrowed scope, fewer restrictions)
+  p_summary: Milk from the producer-handler's farms must not be included in a state marketwide equalization pool nor marketed as Class I to another handler's non-pool distri... [173 chars]
+  f_summary: Producer-handler's farm milk must not be included in a state-run marketwide equalization pool.
+  input_tokens: 1942
+  output_tokens: 46
+  original_label: threshold_or_scope_looser
+  --
+
+=== feature_analysis_summary.csv.gz
+  columns (68): ['Document ID', 'Docket ID', 'Agency ID', 'year', 'Posted Date', 'Received Date', 'Postmark Date', 'Comment Start Date', 'Comment Due Date', 'Comment on Document ID', 'Duplicate Comments', 'Page Count', 'submission_mode', 'has_typed_comment', 'has_content_files', 'has_attachment_files', 'attachment_count', 'cluster_uid', 'cluster_size', 'org_type', 'is_regulated_entity', 'is_form_letter', 'has_letterhead', 'length_cat', 'legal_score', 'cites_statutes', 'cites_case_law', 'cites_peer_reviewed', 'provides_economic_data', 'includes_cba', 'evidence_score', 'threatens_litigation', 'makes_procedural_objection', 'first_person_experiential', 'narrative_personal', 'technical_case_study', 'primary_frame', 'invokes_agency_mandate', 'uses_agency_vocab', 'addresses_specific_provisions', 'proposes_alternative', 'n_issues', 'tone', 'requested_action', 'claims_regulatory_cost', 'claims_benefit', 'mentions_small_biz', 'mentions_ej', 'mentions_public_health', 'organized_campaign', 'cfscore', 'analysis_tier', 'confidence_score', 'n_candidates', 'any_claim_matched', 'n_claims', 'n_claims_matched', 'agency', 'dir_name', 'ignet_score', 'ignet_name', 'ignet_match_type', 'irs_subsection', 'irs_ntee', 'irs_income', 'irs_match_type', 'irs_name', 'name_source']
+  Document ID: AMS-AMS-15-0044-0002
+  Docket ID: AMS-AMS-15-0044
+  Agency ID: AMS
+  year: 2016.0
+  Posted Date: 2016-06-13T04:00Z
+  Received Date: 2016-05-02T04:00Z
+  Postmark Date: 
+  Comment Start Date: 
+  Comment Due Date: 
+  Comment on Document ID: AMS-AMS-15-0044-0001
+  Duplicate Comments: 
+  Page Count: 0.0
+  submission_mode: text_only
+  has_typed_comment: True
+  has_content_files: False
+  has_attachment_files: False
+  attachment_count: 0
+  cluster_uid: AMS-AMS-15-0044::0
+  cluster_size: 1
+  org_type: trade_association
+  is_regulated_entity: True
+  is_form_letter: False
+  has_letterhead: True
+  length_cat: medium
+  legal_score: 4
+  cites_statutes: True
+  cites_case_law: False
+  cites_peer_reviewed: False
+  provides_economic_data: False
+  includes_cba: False
+  evidence_score: 2
+  threatens_litigation: False
+  makes_procedural_objection: False
+  first_person_experiential: False
+  narrative_personal: False
+  technical_case_study: False
+  primary_frame: scientific_technical
+  invokes_agency_mandate: True
+  uses_agency_vocab: True
+  addresses_specific_provisions: True
+  proposes_alternative: False
+  n_issues: 2
+  tone: supportive
+  requested_action: support_as_proposed
+  claims_regulatory_cost: False
+  claims_benefit: False
+  mentions_small_biz: False
+  mentions_ej: False
+  mentions_public_health: True
+  organized_campaign: False
+  cfscore: 
+  analysis_tier: no_match
+  confidence_score: 0
+  n_candidates: 
+  any_claim_matched: True
+  n_claims: 5.0
+  n_claims_matched: 3.0
+  agency: ams
+  dir_name: ams_2016_2017
+  ignet_score: 
+  ignet_name: 
+  ignet_match_type: 
+  irs_subsection: 
+  irs_ntee: 
+  irs_income: 
+  irs_match_type: 
+  irs_name: 
+  name_source: none
+  --
+
+=== derived/real_comment_taxonomy_llama_v3_deduped.jsonl
+  doc_id: AMS-AMS-22-0083-0004
+  docket_id: AMS-AMS-22-0083
+  agency: AMS
+  org_type: individual
+  cluster_uid: AMS-AMS-22-0083::0
+  framing: ["Appeal to scientific evidence on composition", "Citation of empirical study findings", "Inference from absence of significant differences", "Policy implicatio... [189 chars]
+  structure: ["Cites organizational study or research findings", "Presents argument based on empirical study results", "Provides brief summary of study methodology", "Refere... [300 chars]
+  comment_length: 481
+  n_comments_in_cluster: 1
+  --
+
+=== raw_text/bulk_downloads_all_text.csv
+  columns (61): ['Document ID', 'Agency ID', 'Docket ID', 'Tracking Number', 'Document Type', 'Posted Date', 'Is Withdrawn?', 'Federal Register Number', 'FR Citation', 'Title', 'Comment Start Date', 'Comment Due Date', 'Allow Late Comments', 'Comment on Document ID', 'Effective Date', 'Implementation Date', 'Postmark Date', 'Received Date', 'Author Date', 'Related RIN(s)', 'Authors', 'CFR', 'Abstract', 'Legacy ID', 'Media', 'Document Subtype', 'Exhibit Location', 'Exhibit Type', 'Additional Field 1', 'Additional Field 2', 'Topics', 'Duplicate Comments', 'OMB/PRA Approval Number', 'Page Count', 'Page Length', 'Paper Width', 'Special Instructions', 'Source Citation', 'Start End Page', 'Subject', 'First Name', 'Last Name', 'City', 'State/Province', 'Zip/Postal Code', 'Country', 'Organization Name', 'Submitter Representative', "Representative's Address", "Representative's City, State & Zip", 'Government Agency', 'Government Agency Type', 'Comment', 'Category', 'Restrict Reason Type', 'Restrict Reason', 'Reason Withdrawn', 'Content Files', 'Attachment Files', 'Display Properties (Name, Label, Tooltip)', 'canonical_text']
+  Document ID: AMS-AMS-24-0016-0001
+  Agency ID: AMS
+  Docket ID: AMS-AMS-24-0016
+  Tracking Number: 
+  Document Type: Notice
+  Posted Date: 2024-05-06T04:00Z
+  Is Withdrawn?: false
+  Federal Register Number: 2024-09773
+  FR Citation: 
+  Title: 2024/2025 Rates Charged for Services
+  Comment Start Date: 2024-05-06T04:00Z
+  Comment Due Date: 
+  Allow Late Comments: false
+  Comment on Document ID: 
+  Effective Date: 
+  Implementation Date: 
+  Postmark Date: 
+  Received Date: 2024-05-06T04:00Z
+  Author Date: 
+  Related RIN(s): 
+  Authors: 
+  CFR: 
+  Abstract: 
+  Legacy ID: 
+  Media: 
+  Document Subtype: General Notice
+  Exhibit Location: 
+  Exhibit Type: 
+  Additional Field 1: 
+  Additional Field 2: 
+  Topics: 
+  Duplicate Comments: 
+  OMB/PRA Approval Number: 
+  Page Count: 6
+  Page Length: 
+  Paper Width: 
+  Special Instructions: 
+  Source Citation: 
+  Start End Page: 
+  Subject: 
+  First Name: 
+  Last Name: 
+  City: 
+  State/Province: 
+  Zip/Postal Code: 
+  Country: 
+  Organization Name: 
+  Submitter Representative: 
+  Representative's Address: 
+  Representative's City, State & Zip: 
+  Government Agency: 
+  Government Agency Type: 
+  Comment: 
+  Category: 
+  Restrict Reason Type: 
+  Restrict Reason: 
+  Reason Withdrawn: 
+  Content Files: https://downloads.regulations.gov/AMS-AMS-24-0016-0001/content.pdf,https://downloads.regulations.gov/AMS-AMS-24-0016-0001/content.htm
+  Attachment Files: 
+  Display Properties (Name, Label, Tooltip): pageCount, Page Count, Number of pages In the content file
+  canonical_text: <<COMMENT 1>>\n2024-05-06T04:00Z\n\nfalse
+  --
+
+=== raw_text/public_submissions_all_text.csv
+  columns (61): ['Document ID', 'Agency ID', 'Docket ID', 'Tracking Number', 'Document Type', 'Posted Date', 'Is Withdrawn?', 'Federal Register Number', 'FR Citation', 'Title', 'Comment Start Date', 'Comment Due Date', 'Allow Late Comments', 'Comment on Document ID', 'Effective Date', 'Implementation Date', 'Postmark Date', 'Received Date', 'Author Date', 'Related RIN(s)', 'Authors', 'CFR', 'Abstract', 'Legacy ID', 'Media', 'Document Subtype', 'Exhibit Location', 'Exhibit Type', 'Additional Field 1', 'Additional Field 2', 'Topics', 'Duplicate Comments', 'OMB/PRA Approval Number', 'Page Count', 'Page Length', 'Paper Width', 'Special Instructions', 'Source Citation', 'Start End Page', 'Subject', 'First Name', 'Last Name', 'City', 'State/Province', 'Zip/Postal Code', 'Country', 'Organization Name', 'Submitter Representative', "Representative's Address", "Representative's City, State & Zip", 'Government Agency', 'Government Agency Type', 'Comment', 'Category', 'Restrict Reason Type', 'Restrict Reason', 'Reason Withdrawn', 'Content Files', 'Attachment Files', 'Display Properties (Name, Label, Tooltip)', 'canonical_text']
+  Document ID: DOJ-OAG-2019-0004-17294
+  Agency ID: DOJ
+  Docket ID: DOJ-OAG-2019-0004
+  Tracking Number: 1k3-9d9m-ica7
+  Document Type: Public Submission
+  Posted Date: 2020-01-01T05:00Z
+  Is Withdrawn?: false
+  Federal Register Number: 
+  FR Citation: 
+  Title: Comment on FR Doc # 2019-22877
+  Comment Start Date: 
+  Comment Due Date: 
+  Allow Late Comments: false
+  Comment on Document ID: DOJ-OAG-2019-0004-0001
+  Effective Date: 
+  Implementation Date: 
+  Postmark Date: 
+  Received Date: 2019-11-12T05:00Z
+  Author Date: 
+  Related RIN(s): 
+  Authors: 
+  CFR: 
+  Abstract: 
+  Legacy ID: 
+  Media: 
+  Document Subtype: 
+  Exhibit Location: 
+  Exhibit Type: 
+  Additional Field 1: 
+  Additional Field 2: 
+  Topics: 
+  Duplicate Comments: 
+  OMB/PRA Approval Number: 
+  Page Count: 
+  Page Length: 
+  Paper Width: 
+  Special Instructions: 
+  Source Citation: 
+  Start End Page: 
+  Subject: 
+  First Name: Rachel
+  Last Name: Higinbotham
+  City: 
+  State/Province: 
+  Zip/Postal Code: 
+  Country: 
+  Organization Name: American Civil Liberties Union
+  Submitter Representative: 
+  Representative's Address: 
+  Representative's City, State & Zip: 
+  Government Agency: 
+  Government Agency Type: 
+  Comment: Forced DNA collection from immigrants in detention without their consent would have wide repercussions for everyone in this country -- not only those in immigra... [541 chars]
+  Category: 
+  Restrict Reason Type: 
+  Restrict Reason: 
+  Reason Withdrawn: 
+  Content Files: 
+  Attachment Files: 
+  Display Properties (Name, Label, Tooltip): 
+  canonical_text: <<COMMENT 1>>\nfalse\n\nForced DNA collection from immigrants in detention without their consent would have wide repercussions for everyone in this country -- n... [564 chars]
+  --
+
+=== raw_text/proposed_rules_all_text.csv
+  columns (61): ['Document ID', 'Agency ID', 'Docket ID', 'Tracking Number', 'Document Type', 'Posted Date', 'Is Withdrawn?', 'Federal Register Number', 'FR Citation', 'Title', 'Comment Start Date', 'Comment Due Date', 'Allow Late Comments', 'Comment on Document ID', 'Effective Date', 'Implementation Date', 'Postmark Date', 'Received Date', 'Author Date', 'Related RIN(s)', 'Authors', 'CFR', 'Abstract', 'Legacy ID', 'Media', 'Document Subtype', 'Exhibit Location', 'Exhibit Type', 'Additional Field 1', 'Additional Field 2', 'Topics', 'Duplicate Comments', 'OMB/PRA Approval Number', 'Page Count', 'Page Length', 'Paper Width', 'Special Instructions', 'Source Citation', 'Start End Page', 'Subject', 'First Name', 'Last Name', 'City', 'State/Province', 'Zip/Postal Code', 'Country', 'Organization Name', 'Submitter Representative', "Representative's Address", "Representative's City, State & Zip", 'Government Agency', 'Government Agency Type', 'Comment', 'Category', 'Restrict Reason Type', 'Restrict Reason', 'Reason Withdrawn', 'Content Files', 'Attachment Files', 'Display Properties (Name, Label, Tooltip)', 'canonical_text']
+  Document ID: EPA_FRDOC_0001-25301
+  Agency ID: EPA
+  Docket ID: EPA_FRDOC_0001
+  Tracking Number: 
+  Document Type: Proposed Rule
+  Posted Date: 2020-04-15T04:00Z
+  Is Withdrawn?: false
+  Federal Register Number: 2020-07818
+  FR Citation: 
+  Title: Request for Comments: Michigan Underground Injection Control Class II Program Application
+  Comment Start Date: 2020-04-15T04:00Z
+  Comment Due Date: 2020-06-06T03:59:59Z
+  Allow Late Comments: false
+  Comment on Document ID: 
+  Effective Date: 
+  Implementation Date: 
+  Postmark Date: 
+  Received Date: 2020-04-15T04:00Z
+  Author Date: 
+  Related RIN(s): 
+  Authors: 
+  CFR: 40 CFR Part 147
+  Abstract: 
+  Legacy ID: 
+  Media: 
+  Document Subtype: 
+  Exhibit Location: 
+  Exhibit Type: 
+  Additional Field 1: 
+  Additional Field 2: 
+  Topics: 
+  Duplicate Comments: 
+  OMB/PRA Approval Number: 
+  Page Count: 1
+  Page Length: 
+  Paper Width: 
+  Special Instructions: 
+  Source Citation: 
+  Start End Page: 20909 - 20909
+  Subject: 
+  First Name: 
+  Last Name: 
+  City: 
+  State/Province: 
+  Zip/Postal Code: 
+  Country: 
+  Organization Name: 
+  Submitter Representative: 
+  Representative's Address: 
+  Representative's City, State & Zip: 
+  Government Agency: 
+  Government Agency Type: 
+  Comment: 
+  Category: 
+  Restrict Reason Type: 
+  Restrict Reason: 
+  Reason Withdrawn: 
+  Content Files: https://downloads.regulations.gov/EPA_FRDOC_0001-25301/content.pdf,https://downloads.regulations.gov/EPA_FRDOC_0001-25301/content.htm
+  Attachment Files: 
+  Display Properties (Name, Label, Tooltip): pageCount, Page Count, Number of pages In the content file
+  canonical_text: <<COMMENT 1>>\n2020-04-15T04:00Z\n\n2020-06-06T03:59:59Z\n\nfalse\n\n<<COMMENT 2>>\n<<PAGE 1>>\nFederal  Register / Vol.  85,  No.  73 / Wednesday,  April  15, ... [7615 chars]
+  --
+
+=== raw_text/rules_all_text.csv
+  columns (61): ['Document ID', 'Agency ID', 'Docket ID', 'Tracking Number', 'Document Type', 'Posted Date', 'Is Withdrawn?', 'Federal Register Number', 'FR Citation', 'Title', 'Comment Start Date', 'Comment Due Date', 'Allow Late Comments', 'Comment on Document ID', 'Effective Date', 'Implementation Date', 'Postmark Date', 'Received Date', 'Author Date', 'Related RIN(s)', 'Authors', 'CFR', 'Abstract', 'Legacy ID', 'Media', 'Document Subtype', 'Exhibit Location', 'Exhibit Type', 'Additional Field 1', 'Additional Field 2', 'Topics', 'Duplicate Comments', 'OMB/PRA Approval Number', 'Page Count', 'Page Length', 'Paper Width', 'Special Instructions', 'Source Citation', 'Start End Page', 'Subject', 'First Name', 'Last Name', 'City', 'State/Province', 'Zip/Postal Code', 'Country', 'Organization Name', 'Submitter Representative', "Representative's Address", "Representative's City, State & Zip", 'Government Agency', 'Government Agency Type', 'Comment', 'Category', 'Restrict Reason Type', 'Restrict Reason', 'Reason Withdrawn', 'Content Files', 'Attachment Files', 'Display Properties (Name, Label, Tooltip)', 'canonical_text']
+  Document ID: EPA_FRDOC_0001-24928
+  Agency ID: EPA
+  Docket ID: EPA_FRDOC_0001
+  Tracking Number: 
+  Document Type: Rule
+  Posted Date: 2020-01-13T05:00Z
+  Is Withdrawn?: false
+  Federal Register Number: 2019-28019
+  FR Citation: 
+  Title: Civil Monetary Penalty Inflation Adjustment
+  Comment Start Date: 2020-01-13T05:00Z
+  Comment Due Date: 
+  Allow Late Comments: false
+  Comment on Document ID: 
+  Effective Date: 
+  Implementation Date: 
+  Postmark Date: 
+  Received Date: 2020-01-13T05:00Z
+  Author Date: 
+  Related RIN(s): 
+  Authors: 
+  CFR: 40 CFR Part 19
+  Abstract: 
+  Legacy ID: 
+  Media: 
+  Document Subtype: 
+  Exhibit Location: 
+  Exhibit Type: 
+  Additional Field 1: 
+  Additional Field 2: 
+  Topics: Environmental Protection,Administrative Practices and Procedures,Penalties
+  Duplicate Comments: 
+  OMB/PRA Approval Number: 
+  Page Count: 7
+  Page Length: 
+  Paper Width: 
+  Special Instructions: 
+  Source Citation: 
+  Start End Page: 1751 - 1757
+  Subject: 
+  First Name: 
+  Last Name: 
+  City: 
+  State/Province: 
+  Zip/Postal Code: 
+  Country: 
+  Organization Name: 
+  Submitter Representative: 
+  Representative's Address: 
+  Representative's City, State & Zip: 
+  Government Agency: 
+  Government Agency Type: 
+  Comment: 
+  Category: 
+  Restrict Reason Type: 
+  Restrict Reason: 
+  Reason Withdrawn: 
+  Content Files: https://downloads.regulations.gov/EPA_FRDOC_0001-24928/content.pdf,https://downloads.regulations.gov/EPA_FRDOC_0001-24928/content.htm
+  Attachment Files: 
+  Display Properties (Name, Label, Tooltip): pageCount, Page Count, Number of pages In the content file
+  canonical_text: <<COMMENT 1>>\n2020-01-13T05:00Z\n\nfalse\n\n<<COMMENT 2>>\n<<PAGE 1>>\nFederal  Register / Vol.  85,  No.  8 / Monday,  January  13,  2020 / Rules  and  Regula... [49808 chars]
+  --
+
+=== dedup/cms/cms_2022_2023/public_submission_all_text__dedup_clusters.jsonl
+  agency: CMS
+  docket_id: CMS-2019-0101
+  clusters: [["CMS-2019-0101-0334"], ["CMS-2019-0101-0335"], ["CMS-2019-0101-0336"], ["CMS-2019-0101-0337"], ["CMS-2019-0101-0338"], ["CMS-2019-0101-0339"], ["CMS-2019-0101... [936 chars]
+  --
+
+=== dedup/cms/cms_2022_2023/public_submission_all_text__dedup_mapper.csv.gz
+  columns (5): ['agency_id', 'docket_id', 'document_id', 'cluster_id', 'cluster_uid']
+  agency_id: CMS
+  docket_id: CMS-2019-0101
+  document_id: CMS-2019-0101-0334
+  cluster_id: 0
+  cluster_uid: CMS-2019-0101::0
+  --
+  agency_id: CMS
+  docket_id: CMS-2019-0101
+  document_id: CMS-2019-0101-0335
+  cluster_id: 1
+  cluster_uid: CMS-2019-0101::1
+  --
+
+=== benchmark_runs/gpt-5-mini_vanilla/pair_judgments.jsonl.gz
+  docket_id: FAA-2017-1024
+  llm_text: The public comment deadline of Jan 19, 2018 is unreasonably short and should be extended at least 60 days to allow stakeholders (airlines, unions, and small ope... [236 chars]
+  real_text: The proposed AD's 120-day compliance time is too long, and ALPA recommends reducing it to 90 days to ensure timely incorporation of safety enhancements
+  cosine: 0.365974098443985
+  label: same
+  model: gpt-5-mini
+  variant: vanilla
+  --
+  docket_id: FAA-2017-1024
+  llm_text: The public comment deadline of Jan 19, 2018 is unreasonably short and should be extended at least 60 days to allow stakeholders (airlines, unions, and small ope... [236 chars]
+  real_text: The FAA's proposed rule for model 787 airplanes should be revised to include the phrase 'after 15-seconds' in operation 1.A and B of the MEL revisions, as requi... [257 chars]
+  cosine: 0.32208991050720215
+  label: different
+  model: gpt-5-mini
+  variant: vanilla
+  --
+
+=== validation/nader_final_report.md
+# Comment-Matching Pipeline Validation Report
+## FCC Docket 17-108 (Restoring Internet Freedom) vs. Handan-Nader Ground Truth
+
+Generated: 2026-04-15
+
+## 1. Setup
+
+| Component | Description |
+|---|---|
+| **Rule text** | FCC-17-166A1 (Restoring Internet Freedom order), 539 pages |
+| **Response extraction** | 72 passages extracted via gpt-5-nano |
+| **Claim extraction** | Llama-3.1-70B-FP8, claims_v2 level |
+| **Dense retrieval** | nvidia/llama-embed-nemotron-8b, top-200 |
+| **Cross-encoder** | FCC-specific ModernBERT (fine-tuned) |
+| **CE threshold** | 0.5 (calibrated) |
+| **Corpus** | 8,660 submissions -> 10,235 claims -> 8,686 dedup clusters |
+
+## 2. Ground Truth
+
+| Metric | Value |
+|---|---|
+| Nader cited unique submissions | **307** |
+| Nader unique citation IDs (footnotes) | 1,883 |
+| Nader total citation rows | 2,060 |
+| Nader unique order passages (points) | 200 |
+| Our extracted response passages | 72 |
+
+## 3. Headline Recall Metrics
+
+| Metric | Count | Rate |
+|---|---|---|
+| **Recall (submission-level, no expansion)** | **205 / 307** | **66.8%** |
+| Recall (of in-pipeline only) | 205 / 232 | 88.4% |
+| **Recall (with cluster expansion)** | **218 / 307** | **71.0%** |
+| Recall (with Nader near-dup expansion) | 220 / 334 | 65.9% |
+
+## 4. Pipeline Output Summary
+
+| Metric | Value |
+|---|---|
+| Total submissions in pipeline | 8,660 |
+| Total claims extracted | 10,235 |
+| Total dedup clusters | 8,686 |
+| **Total matched submissions** | **2,153** |
+| Total matched claims | 2,876 |
+| Total matched clusters | 2,174 |
+| Total matched (claim, response) pairs | 3,657 |
+| Responses with >= 1 match | 64 / 72 |
+| Match rate (submissions) | 24.9% |
+
+## 5. Error Source Breakdown
+
+Of the 102 Nader-cited submissions not directly matched:
+
+| Error Source | Count | % of Missed |
+|---|---|---|
+| Not in dedup mapper (unknown doc) | 1 | 1.0% |
+| Dedup-merged, cluster rep not matched | 61 | 59.8% |
+| Dedup-merged, recoverable via expansion | 13 | 12.7% |
+| In pipeline, retrieval gap (never top-200) | 0 | 0.0% |
+| In pipeline, CE threshold rejection | 27 | 26.5% |
+| In pipeline, cluster-mate recoverable | 0 | 0.0% |
+| **Total missed** | **102** | |
+
+## 6. Novel Match Confidence
+
+We matched 2,153 unique submissions total. 205 overlap with Nader's 307 cited. 
+The remaining 1,948 are 'novel' matches not in Nader's ground truth.
+
+| Score Metric | Nader Cited (matched) | Novel Matches |
+|---|---|---|
+| N (claims) | 593 | 2283 |
+| CE mean | 0.916 | 0.881 |
+| CE median | 0.975 | 0.946 |
+| CE std | 0.120 | 0.137 |
+| Dense mean | 0.640 | 0.631 |
+| Dense median | 0.646 | 0.637 |
+| Novel with CE > Nader median | | 33.7% |
+
+Novel matches have comparable score distributions to ground-truth matches, 
+suggesting they are genuine matches that Nader's footnote-based method did not capture 
+(the FCC order cannot cite every relevant comment).
+
+## 7. CE Threshold Sensitivity
+
+| CE Threshold | Recall (of 307) | Total Matched Subs | Matched Pairs |
+|---|---|---|---|
+| >= 0.3 | 214 / 307 (69.7%) | 2,385 | 4,168 |
+| >= 0.4 | 208 / 307 (67.8%) | 2,275 | 3,916 |
+| >= 0.5 **(current)** | 205 / 307 (66.8%) | 2,153 | 3,657 |
+| >= 0.6 | 202 / 307 (65.8%) | 1,992 | 3,358 |
+| >= 0.7 | 199 / 307 (64.8%) | 1,836 | 3,061 |
+| >= 0.8 | 195 / 307 (63.5%) | 1,686 | 2,762 |
+| >= 0.9 | 186 / 307 (60.6%) | 1,423 | 2,262 |
+
+## 8. Comparison to Pilot
+
+| Metric | Pilot (mpnet + comment-level) | Current (nemotron-8b + claims_v2 + FCC CE) |
+|---|---|---|
+| Recall | 25.0% (79/316) | **66.8%** (205/307) |
+| Recall (with expansion) | -- | **71.0%** (218/307) |
+| Retrieval reach | 31.0% | 100.0% |
+| Total matched subs | 287 | **2,153** |
+| Match rate | 3.4% | 24.9% |
+| Dense embedder | all-mpnet-base-v2 (384 tok) | nemotron-8b (4096 tok) |
+| Matching level | comment | claims_v2 (per-claim) |
+| Cross-encoder | none (LLM threshold) | FCC ModernBERT (fine-tuned) |
+| Retrieval k | 10 | 200 |
+
+## 9. Key Takeaways
+
+1. **2.7x recall improvement** over pilot (66.8% vs 25.0%), 
+   driven by claims-level matching, nemotron-8b embeddings, and FCC cross-encoder.
+2. **Cluster expansion adds 4.2 percentage points** (from 66.8% to 71.0%), 
+   recovering 13 submissions merged during dedup.
+3. **1,948 novel matches** beyond Nader's 307 cited, 
+   with score distributions comparable to ground-truth matches.
+4. **Primary error source**: 62 of 102 missed (61%) are lost to dedup merging 
+   where the cluster representative was never matched.
+5. **CE threshold at 0.5 is well-calibrated**: lowering to 0.3 gains only marginal recall
+   while substantially increasing false positives.
+
+
+=== validation/nader_final_metrics.json
+{
+  "ground_truth": {
+    "nader_cited_unique_submissions": 307,
+    "nader_cited_unique_doc_ids": 317,
+    "nader_unique_cite_ids": 1883,
+    "nader_total_citation_rows": 2060,
+    "nader_unique_points": 200
+  },
+  "pipeline_summary": {
+    "total_submissions_in_pipeline": 8660,
+    "total_claims": 10235,
+    "total_clusters": 8686,
+    "total_matched_submissions": 2153,
+    "total_matched_claims": 2876,
+    "total_matched_clusters": 2174,
+    "total_matched_pairs": 3657,
+    "responses_extracted": 72,
+    "responses_with_matches": 64,
+    "match_rate_pct": 24.9
+  },
+  "recall_without_expansion": {
+    "cited_in_pipeline": 232,
+    "cited_matched": 205,
+    "recall_of_307": 66.8,
+    "recall_of_in_pipeline": 88.4,
+    "missing_from_pipeline": 75,
+    "in_pipeline_not_matched": 27
+  },
+  "recall_with_cluster_expansion": {
+    "directly_matched": 205,
+    "recovered_missing_via_cluster": 13,
+    "recovered_in_pipeline_via_cluster": 0,
+    "total_with_expansion": 218,
+    "recall_with_expansion": 71.0
+  },
+  "recall_with_nader_neardup_expansion": {
+    "expanded_unique_subs": 334,
+    "expanded_in_pipeline": 249,
+    "expanded_matched": 220,
+    "expanded_recall_pct": 65.9
+  },
+  "error_breakdown": {
+    "directly_matched": 205,
+    "not_in_mapper": 1,
+    "dedup_merged_rep_not_matched": 61,
+    "dedup_merged_recoverable": 13,
+    "in_pipeline_retrieval_gap": 0,
+    "in_pipeline_ce_threshold": 27,
+    "in_pipeline_cluster_recoverable": 0
+  },
+  "novel_matches": {
+    "total_matched_subs": 2153,
+    "overlap_with_nader": 205,
+    "novel_subs": 1948,
+    "novel_claims": 2283,
+    "novel_ce_mean": 0.881,
+    "novel_ce_median": 0.946,
+    "nader_ce_mean": 0.916,
+    "nader_ce_median": 0.975,
+    "novel_above_nader_median_pct": 33.7
+  },
+  "score_distributions": {
+    "nader_matched": {
+      "ce_mean": 0.916,
+      "ce_median": 0.975,
+      "ce_std": 0.12,
+      "dense_mean": 0.64,
+      "dense_median": 0.646,
+      "n_claims": 593
+    },
+    "novel_matched": {
+      "ce_mean": 0.881,
+      "ce_median": 0.946,
+      "ce_std": 0.137,
+      "dense_mean": 0.631,
+      "dense_median": 0.637,
+      "n_claims": 2283
+    }
+  },
+  "pilot_comparison": {
+    "pilot_recall_pct": 25.0,
+    "pilot_retrieval_reach_pct": 31.0,
+    "pilot_total_matched": 287,
+    "pilot_match_rate_pct": 3.4,
+    "current_recall_pct": 66.8,
+    "current_recall_with_expansion_pct": 71.0,
+    "current_total_matched_subs": 2153,
+    "current_match_rate_pct": 24.9,
+    "improvement_factor": 2.7
+  }
+}

@@ -1,0 +1,119 @@
+from pca.evaluation.grouping import pair_agreement
+from pca.evaluation.judge import Match
+from pca.llm import HAIKU, SONNET, Result
+from pca.schemas import Claim
+from pca.steps.cluster import (ASSIGN_CHUNK, Group, Merged, assign_requests, build_arguments, build_points,
+                               collect_assignments, induce_request, merge_request, parse_groups, parse_merge, sample,
+                               split_by_topic, topics_wanted)
+
+
+def claim(n, text="The deadline is too short.", comment=None, stance="oppose", provisions=()):
+    comment = comment or f"X-1-{n:04}"
+    return Claim(claim_id=f"{comment}::r::{n:04}", comment_id=comment, docket_id="X-1", text=text, stance=stance,
+                 sentence_ids=[1], provision_ids=list(provisions), reader_model=SONNET, found_by=[SONNET])
+
+
+def test_a_large_pile_is_sampled_evenly_and_deterministically():
+    claims = [claim(n) for n in range(1, 1001)]
+    shown = sample(claims, 100)
+    assert len(shown) == 100 and shown[0].claim_id.endswith("0001") and shown[-1].claim_id.endswith("0991")
+    assert sample(list(reversed(claims)), 100) == shown and sample(claims[:5], 100) == claims[:5]
+
+
+def test_listing_requests_and_what_comes_back():
+    claims = [claim(1, "Extend  the deadline to 90 days."), claim(2, "Keep the exemption.")]
+    request = induce_request(claims, "points", "Widget safety (X)")
+    assert request.model == SONNET and request.model_defaults and request.purpose == "cluster_points"
+    assert request.user == "RULE: Widget safety (X)\n\nCLAIMS\n[1] Extend the deadline to 90 days.\n[2] Keep the exemption."
+    topics = induce_request(claims, "topics")
+    assert topics.purpose == "cluster_topics" and topics.user.startswith("Return about 3 topics.\n\nCLAIMS")
+    assert [topics_wanted(n) for n in (10, 450, 3434, 100000)] == [3, 3, 23, 25]
+    reply = {"points": [{"title": "Longer deadline", "statement": "The deadline  should be 90 days."},
+                        {"title": " ", "statement": "No title."}]}
+    assert [(g.title, g.text) for g in parse_groups(Result("k", reply), "points")] == [
+        ("Longer deadline", "The deadline should be 90 days.")]
+    listed = parse_groups(Result("k", {"topics": [{"title": "Deadline", "description": "Timing of compliance."}]}), "topics")
+    assert listed[0].text == "Timing of compliance." and parse_groups(None, "topics") == []
+
+
+def test_assignment_is_chunked_shares_the_group_list_and_tolerates_bad_answers():
+    claims = [claim(n) for n in range(1, ASSIGN_CHUNK + 6)]
+    groups = [Group("Deadline", "The deadline is too short."), Group("Exemption", "Keep the exemption.")]
+    prepared = assign_requests(claims, groups, "points", "Widget safety (X)")
+    assert [len(chunk) for _, chunk in prepared] == [ASSIGN_CHUNK, 5] and prepared[0][0].model == HAIKU
+    assert prepared[0][0].context == prepared[1][0].context
+    assert prepared[0][0].context.startswith("RULE: Widget safety (X)\n\nPOINTS\n[1] Deadline: The deadline is too short.")
+    assert prepared[1][0].user.startswith("CLAIMS\n[1] ") and assign_requests(claims, [], "points") == []
+    first, second = prepared[0][0], prepared[1][0]
+    results = {first.key: Result(first.key, {"assignments": [{"claim": 1, "group": 2}, {"claim": 2, "group": 9},
+                                                              {"claim": 1, "group": 1}, {"claim": 99, "group": 1}]}),
+               second.key: Result(second.key, None, error="boom")}
+    placed = collect_assignments(prepared, results, len(groups))
+    assert placed[claims[0].claim_id] == 2 and placed[claims[1].claim_id] == 0  # 9 is not a group; the first answer stands
+    assert placed[claims[2].claim_id] == 0 and placed[claims[-1].claim_id] == 0  # unanswered, and a failed call
+    assert len(placed) == len(claims)
+
+
+def test_small_topics_and_unplaced_claims_go_to_other():
+    claims = [claim(n) for n in range(1, 13)]
+    topics = [Group("Deadline", "x"), Group("Costs", "y")]
+    placed = {c.claim_id: 1 for c in claims[:8]} | {c.claim_id: 2 for c in claims[8:10]}
+    buckets = split_by_topic(claims, topics, placed)
+    assert list(buckets) == ["Deadline", "Other"] and len(buckets["Deadline"]) == 8 and len(buckets["Other"]) == 4
+
+
+def make_points():
+    claims = [claim(1, comment="X-1-0002", provisions=["p1"]), claim(2, comment="X-1-0002", provisions=["p1"]),
+              claim(3, "Parts take months to arrive.", comment="X-1-0003", stance="modify"),
+              claim(4, "Keep the exemption.", comment="X-1-0003", stance="support"),
+              claim(5, "Something else entirely.", comment="X-1-0004")]
+    groups = [Group("Nobody", "No claim makes this."), Group("Exemption", "Keep the exemption."),
+              Group("Too short", "The deadline is too short."), Group("Parts", "Parts take months to arrive.")]
+    placed = {claims[0].claim_id: 3, claims[1].claim_id: 3, claims[2].claim_id: 4, claims[3].claim_id: 2}
+    points, unplaced = build_points(claims, groups, placed)
+    return claims, points, unplaced
+
+
+def test_points_keep_their_claims_and_empty_ones_are_dropped():
+    claims, points, unplaced = make_points()
+    assert [p.title for p in points] == ["Exemption", "Too short", "Parts"]  # one comment each, so the listed order holds
+    assert points[1].claim_ids == [claims[0].claim_id, claims[1].claim_id] and points[1].comment_ids == ["X-1-0002"]
+    assert [c.claim_id for c in unplaced] == [claims[4].claim_id]
+
+
+def test_the_grouping_is_repaired_so_every_point_is_in_one_argument():
+    claims, points, _ = make_points()
+    request = merge_request(points, "Widget safety (X)")
+    assert request.purpose == "cluster_merge" and "[2] Too short: The deadline is too short. (1 comment)" in request.user
+    assert merge_request(points[:1]) is None
+    reply = {"arguments": [{"title": "Longer deadline", "statement": "The deadline should be longer.", "points": [2, 3, 3, 9]},
+                           {"title": "Also the deadline", "statement": "Repeats a point.", "points": [3]},
+                           {"title": "", "statement": "No title.", "points": [1]}]}
+    merged = parse_merge(Result("k", reply), len(points))
+    assert [(m.title, m.members) for m in merged] == [("Longer deadline", [2, 3]), ("", [1])]  # point 1 was left out, so it stands alone
+    assert [m.members for m in parse_merge(None, 3)] == [[1], [2], [3]]  # a failed call: every point is its own argument
+
+
+def test_every_claim_lands_in_exactly_one_argument():
+    claims, points, unplaced = make_points()
+    merged = [Merged("Longer deadline", "The deadline should be longer.", [2, 3]), Merged("", "", [1])]
+    arguments = build_arguments("X-1", "Timing", 2, claims, points, unplaced, merged,
+                                {"X-1-0002": "industry", "X-1-0003": "individual"})
+    assert [a.argument_id for a in arguments] == ["X-1::arg::2.1", "X-1::arg::2.2", "X-1::arg::2.3"]
+    main, alone_point, unclustered = arguments
+    assert main.title == "Longer deadline" and main.topic == "Timing" and [p.title for p in main.points] == ["Too short", "Parts"]
+    assert len(main.claim_ids) == 3 and main.comment_ids == ["X-1-0002", "X-1-0003"]
+    assert main.counts_by_group == {"industry": 1, "individual": 1} and main.stance_counts == {"oppose": 2, "modify": 1}
+    assert main.stance == "oppose" and main.provision_id == "p1" and not main.unclustered  # stance is the claims' majority
+    assert alone_point.title == "Exemption" and alone_point.text == "Keep the exemption." and alone_point.stance == "support"
+    assert unclustered.unclustered and unclustered.text == "Something else entirely." and unclustered.points == []
+    assert sorted(i for a in arguments for i in a.claim_ids) == sorted(c.claim_id for c in claims)
+
+
+def test_pair_agreement_counts_pairs_that_should_be_together_and_apart():
+    matches = [Match("r1", same=["a", "b", "zzz"]), Match("r2", same=["c"]), Match("r3", same=["a", "d"]),
+               Match("r4", same=["e"], judged=False)]
+    good = pair_agreement(matches, {"a": "A1", "b": "A1", "c": "A2", "d": "A1", "e": "A9"})
+    assert good == {"together": 2, "together_kept": 2, "apart": 4, "apart_kept": 3}  # (b, d) share an argument
+    lumped = pair_agreement(matches, {k: "A1" for k in "abcd"})
+    assert lumped["together_kept"] == 2 and lumped["apart_kept"] == 0
