@@ -19,7 +19,8 @@ from collections import Counter
 from dataclasses import dataclass, field
 
 from pca.schemas import Argument, ReferenceClaim, RuleDocument
-from pca.steps.writer import _labels, ranked
+from pca.steps.sampling import count, rounded
+from pca.steps.writer import _labels, ranked, size
 
 # How the agency's reply is described. The label is a model's reading (reference extractor) and is not hand-checked.
 DISPOSITION = {"accepted": "accepted", "partly_accepted": "accepted in part", "rejected": "not accepted",
@@ -60,8 +61,9 @@ class Row:
 
     source: Source
     label: str      # "A3.2 Parts take months"
-    comments: int
+    comments: float
     kinds: Counter  # disposition -> number of agency passages
+    estimated: bool = False
 
     @property
     def accepted(self) -> bool:
@@ -107,10 +109,6 @@ def build(references: list[ReferenceClaim], matches, arguments: list[Argument], 
     return list(passages.values())
 
 
-def _count(n: int, word: str) -> str:
-    return f"{n} {word}{'' if n == 1 else 's'}"
-
-
 def _by_source(answers: list[Answer]) -> dict[Source, list[Answer]]:
     grouped: dict[Source, list[Answer]] = {}
     for answer in answers:
@@ -119,13 +117,13 @@ def _by_source(answers: list[Answer]) -> dict[Source, list[Answer]]:
     return grouped
 
 
-def _source_label(source: Source, by_id: dict[str, Argument], label: dict[str, str]) -> tuple[str, int]:
-    """The printed name of a source and the number of comments behind it."""
+def _source_label(source: Source, by_id: dict[str, Argument], label: dict[str, str]) -> tuple[str, float, bool]:
+    """The printed name of a source, the number of comments behind it, and whether that number is an estimate."""
     argument = by_id[source[0]]
     if source[1] is None:
-        return f"{label[source[0]]} {argument.title}", len(argument.comment_ids)
+        return f"{label[source[0]]} {argument.title}", size(argument), argument.estimated
     point = argument.points[source[1]]
-    return f"{label[source[0]]}.{source[1] + 1} {point.title}", len(point.comment_ids)
+    return f"{label[source[0]]}.{source[1] + 1} {point.title}", size(point), point.estimated
 
 
 def rows(answers: list[Answer], arguments: list[Argument]) -> list[Row]:
@@ -135,8 +133,8 @@ def rows(answers: list[Answer], arguments: list[Argument]) -> list[Row]:
     rank = {a.argument_id: n for n, a in enumerate(ranked(arguments))}
     out = []
     for source, passages in _by_source(answers).items():
-        name, comments = _source_label(source, by_id, label)
-        out.append(Row(source, name, comments, Counter(a.disposition for a in passages)))
+        name, comments, estimated = _source_label(source, by_id, label)
+        out.append(Row(source, name, comments, Counter(a.disposition for a in passages), estimated))
     return sorted(out, key=lambda row: (-row.comments, rank[row.source[0]], -1 if row.source[1] is None else row.source[1]))
 
 
@@ -163,20 +161,21 @@ def stats(answers: list[Answer], arguments: list[Argument], threshold: int = MAN
 def selected(answers: list[Answer], arguments: list[Argument], threshold: int = MANY) -> set[str]:
     """The arguments a finished rule's summary covers: made in at least threshold comments, or answered by the agency."""
     answered = {source[0] for answer in answers for source in answer.sources}
-    return {a.argument_id for a in ranked(arguments) if len(a.comment_ids) >= threshold or a.argument_id in answered}
+    return {a.argument_id for a in ranked(arguments) if size(a) >= threshold or a.argument_id in answered}
 
 
 def selected_points(answers: list[Answer], arguments: list[Argument], threshold: int = MANY) -> dict[str, set[int]]:
     """For each argument, the points a finished rule's summary covers: made in at least threshold comments, or answered."""
     answered = {source for answer in answers for source in answer.sources}
     return {a.argument_id: {k for k, point in enumerate(a.points)
-                            if len(point.comment_ids) >= threshold or (a.argument_id, k) in answered}
+                            if size(point) >= threshold or (a.argument_id, k) in answered}
             for a in ranked(arguments)}
 
 
 def _table(shown: list[Row]) -> list[str]:
     return (["| Point | Comments | The agency's answer |", "|---|---|---|"]
-            + [f"| {row.label} | {row.comments} | {row.answer} |" for row in shown] + [""])
+            + [f"| {row.label} | {f'about {rounded(row.comments):,}' if row.estimated else f'{int(round(row.comments)):,}'} | {row.answer} |"
+               for row in shown] + [""])
 
 
 def _more(n: int, detail_name: str) -> str:
@@ -227,9 +226,9 @@ def render_detail(title: str, answers: list[Answer], arguments: list[Argument]) 
             continue
         answered_arguments.add(argument.argument_id)
         out += [f"## {label[argument.argument_id]}. {argument.title}", "",
-                f"*{argument.stance}; {_count(len(argument.comment_ids), 'comment')}*", "", argument.text, ""]
+                f"*{argument.stance}; {count(size(argument), argument.estimated)}*", "", argument.text, ""]
         for source in sources:
-            name, comments = _source_label(source, by_id, label)
+            name, comments, estimated = _source_label(source, by_id, label)
             for answer in grouped[source]:
                 account = " ".join(text for text, matched in answer.points if source in matched)
                 kind = DISPOSITION.get(answer.disposition, "unclear")
@@ -241,14 +240,14 @@ def render_detail(title: str, answers: list[Answer], arguments: list[Argument]) 
                     quoted[id(answer)] = name.split(" ", 1)[0]
                 else:
                     reply = "the reply was not found in the text read"
-                out.append(f"- **{name}** ({_count(comments, 'comment')}). The agency's account: {account} "
+                out.append(f"- **{name}** ({count(comments, estimated)}). The agency's account: {account} "
                            f"**Its answer ({kind}):** {reply}")
         out.append("")
     silent = [a for a in ranked(arguments) if a.argument_id not in answered_arguments]
     if silent:
         out += ["## Arguments with no matched answer", "",
                 "No agency point was matched to these. The agency may still have answered them.", ""]
-        out += [f"- {label[a.argument_id]}. {a.title} ({_count(len(a.comment_ids), 'comment')})" for a in silent] + [""]
+        out += [f"- {label[a.argument_id]}. {a.title} ({count(size(a), a.estimated)})" for a in silent] + [""]
     loose = [(text, answer) for answer in answers for text, matched in answer.points if not matched]
     if loose:
         out += ["## Agency points that matched nothing", "",

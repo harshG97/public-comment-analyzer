@@ -29,6 +29,7 @@ from dataclasses import dataclass, field
 from pca.llm import SONNET, Request, Result
 from pca.prompts import load_prompt
 from pca.schemas import Argument
+from pca.steps.sampling import Weights, count, rounded
 
 SECTION_ARGUMENTS = 60   # most arguments shown in one sections call; the rest appear only in the appendix
 OVERVIEW_ARGUMENTS = 15  # the overview sees this many of the most widely made arguments
@@ -88,9 +89,19 @@ class Section:
     statements: list[Statement] = field(default_factory=list)
 
 
+def size(item) -> float:
+    """How many comments an argument or point stands for: its weight in a sampled docket, otherwise its comments."""
+    return item.weight if getattr(item, "weight", None) is not None else len(item.comment_ids)
+
+
+def short_count(item) -> str:
+    """'3', or 'about 240' when the number comes from a sample."""
+    return f"about {rounded(size(item)):,}" if getattr(item, "estimated", False) else f"{int(round(size(item))):,}"
+
+
 def ranked(arguments: list[Argument]) -> list[Argument]:
     """Arguments that grouped at least one point, most widely made first."""
-    return sorted((a for a in arguments if not a.unclustered), key=lambda a: (-len(a.comment_ids), a.argument_id))
+    return sorted((a for a in arguments if not a.unclustered), key=lambda a: (-size(a), a.argument_id))
 
 
 def commenter_tags(arguments: list[Argument]) -> dict[str, str]:
@@ -112,18 +123,19 @@ def describe(argument: Argument, number: int | None = None, only: set[int] | Non
     number: the argument's number in a listing, so its points can be numbered 3.1, 3.2. only: show just these points,
     under their own numbers; without it the first POINTS_SHOWN are shown.
     """
-    def one(comments: list[str]) -> str:
-        if len(comments) != 1:
+    def one(item) -> str:
+        comments = item.comment_ids
+        if len(comments) != 1 or size(item) != 1:  # a form letter or a sampled comment stands for more than one
             return ""
         return f"one commenter, {tags[comments[0]]}" if tags and comments[0] in tags else "one commenter"
 
     kinds = ", ".join(sorted(argument.counts_by_group, key=lambda k: -argument.counts_by_group[k])) or "not recorded"
-    single = one(argument.comment_ids)
+    single = one(argument)
     lines = [f"{argument.title}: {argument.text}", f"   stance: {argument.stance}; made by: {kinds}" + (f"; {single}" if single else "")]
     for k, point in enumerate(argument.points):
         if (k < POINTS_SHOWN) if only is None else (k in only):
             label = f"[{number}.{k + 1}]" if number is not None else "-"
-            mark = f" ({one(point.comment_ids)})" if one(point.comment_ids) and not single else ""
+            mark = f" ({one(point)})" if one(point) and not single else ""
             lines.append(f"   {label} {point.title}: {point.text}{mark}")
     return "\n".join(lines)
 
@@ -146,8 +158,7 @@ def sentiment_request(arguments: list[Argument], stance_counts: str, rule: str =
     shown = ranked(arguments)[:OVERVIEW_ARGUMENTS]
     if not shown:
         return None
-    lines = [f"[{n}] ({a.stance}; {len(a.comment_ids)} comment{'s' if len(a.comment_ids) != 1 else ''}) {a.title}: {a.text}"
-             for n, a in enumerate(shown, start=1)]
+    lines = [f"[{n}] ({a.stance}; {count(size(a), a.estimated)}) {a.title}: {a.text}" for n, a in enumerate(shown, start=1)]
     return Request(
         model=model,
         system=load_prompt("sentiment"),
@@ -243,13 +254,17 @@ def parse(result: Result | None, kind: str, shown: list[Argument], points: dict[
 
 def comments_behind(statement: Statement, by_id: dict[str, Argument]) -> int:
     """Distinct comments behind a statement: the union over the points and whole arguments it cites."""
+    return len(comment_ids_behind(statement, by_id))
+
+
+def comment_ids_behind(statement: Statement, by_id: dict[str, Argument]) -> set[str]:
     comments: set[str] = set()
     for argument_id, k in statement.sources:
         argument = by_id.get(argument_id)
         if argument is None:
             continue
         comments.update(argument.comment_ids if k is None else argument.points[k].comment_ids)
-    return len(comments)
+    return comments
 
 
 def cited_points(statement: Statement) -> dict[str, set[int] | None]:
@@ -269,13 +284,14 @@ def _labels(arguments: list[Argument]) -> dict[str, str]:
 
 def render(title: str, facts: list[tuple[str, str]], overview: list[Section], body: list[tuple[str, list[Section]]],
            arguments: list[Argument], appendix_name: str = "", after_body: list[str] | None = None,
-           sentiment: str = "") -> str:
+           sentiment: str = "", weights: Weights | None = None) -> str:
     """The summary as markdown. Counts and labels are filled in here, never by the model.
 
     facts: (label, value) rows computed by the caller. body: (topic, sections) pairs; topic is "" for a docket that
     was not split. appendix_name: the file that lists every argument, linked from the header. after_body: ready-made
     lines placed after the sections, such as what the agency answered. sentiment: the model's label for the comments
-    as a whole, shown before the overview. The counted stances are a row of the facts table.
+    as a whole, shown before the overview. The counted stances are a row of the facts table. weights: what each comment
+    stands for in a sampled docket; counts that rest on the sample are shown as "about".
 
     Statements that failed a check are left out without a trace here; they stay in the report's JSON file.
     """
@@ -283,9 +299,10 @@ def render(title: str, facts: list[tuple[str, str]], overview: list[Section], bo
     by_id = {a.argument_id: a for a in arguments}
 
     def line(statement: Statement) -> str:
-        n = comments_behind(statement, by_id)
+        behind = comment_ids_behind(statement, by_id)
+        n = (weights or Weights()).of(behind)
         cited = ", ".join(label[i] + (f".{k + 1}" if k is not None else "") for i, k in statement.sources if i in label)
-        return f"- {statement.text} *({n} comment{'s' if n != 1 else ''}; {cited})*"
+        return f"- {statement.text} *({count(n, (weights or Weights()).is_estimate(behind))}; {cited})*"
 
     def kept(sections: list[Section]) -> list[Section]:
         return [Section(s.heading, [st for st in s.statements if not st.problems]) for s in sections
@@ -323,9 +340,9 @@ def render_appendix(title: str, arguments: list[Argument], quote_of) -> str:
     for argument in ranked(arguments):
         kinds = ", ".join(f"{n} {kind}" for kind, n in sorted(argument.counts_by_group.items(), key=lambda item: -item[1]))
         out += [f"## {label[argument.argument_id]}. {argument.title}", "",
-                f"*{argument.stance}; {len(argument.comment_ids)} comment{'s' if len(argument.comment_ids) != 1 else ''}: {kinds}*", "",
+                f"*{argument.stance}; {count(size(argument), argument.estimated)}: {kinds}*", "",
                 argument.text, ""]
-        out += [f"- **{label[argument.argument_id]}.{k + 1} {point.title}** ({len(point.comment_ids)}): {point.text}"
+        out += [f"- **{label[argument.argument_id]}.{k + 1} {point.title}** ({short_count(point)}): {point.text}"
                 for k, point in enumerate(argument.points)]
         quote = quote_of(argument)
         if quote:

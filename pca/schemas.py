@@ -176,6 +176,8 @@ class Point(BaseModel):
     claim_ids: list[str]
     comment_ids: list[str] = Field(default_factory=list)
     topic: str = ""   # the topic pile it was found in, for dockets large enough to be split
+    weight: Optional[float] = None   # comments it stands for in a sampled docket; None: len(comment_ids)
+    estimated: bool = False          # weight includes sampled comments, so it is an estimate
 
 
 class Argument(BaseModel):
@@ -194,6 +196,8 @@ class Argument(BaseModel):
     counts_by_group: dict[str, int] = Field(default_factory=dict)   # comments by commenter group
     stance_counts: dict[str, int] = Field(default_factory=dict)     # its claims' stances, as the readers saw them
     unclustered: bool = False              # a single claim that fitted no listed argument
+    weight: Optional[float] = None         # comments it stands for in a sampled docket; None: len(comment_ids)
+    estimated: bool = False                # weight includes sampled comments, so it is an estimate
 
 
 class RunEvent(BaseModel):

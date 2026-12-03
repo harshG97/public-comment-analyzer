@@ -2,8 +2,12 @@
 
 Steps, in order:
 
-1. Fetch the docket from the Mirrulations mirror if it is not on disk yet.
-2. Read every comment with both readers (Haiku and Sonnet) and merge their claims.
+1. Fetch the docket from the Mirrulations mirror if it is not on disk yet, and decide what to read
+   (pca/steps/sampling.py). A docket that would cost more than $3 to read in full at batch prices is
+   sampled: comments with attachments and one copy of each form letter are read by both readers, long
+   typed comments by Haiku, and a random 1,000 short typed comments by Haiku. Counts resting on the
+   sample are shown as estimates. Everything else is read in full by both readers.
+2. Read with both readers (Haiku and Sonnet) and merge their claims.
 3. If the docket has a final rule: list the points the agency says commenters made (Reference A)
    and match them to the readers' claims. This is what the report's agency section is built from.
    Skipped with --open, or when there is no final rule.
@@ -42,7 +46,7 @@ from pca.data.mirrulations import MirrulationsStore  # noqa: E402
 from pca.evaluation import judge  # noqa: E402
 from pca.evaluation import reference as agency_points  # noqa: E402
 from pca.llm import HAIKU, LLM, SONNET  # noqa: E402
-from pca.steps import reader  # noqa: E402
+from pca.steps import reader, sampling  # noqa: E402
 from pca.steps.merge import merge_claims  # noqa: E402
 from pca.store import Store  # noqa: E402
 
@@ -86,6 +90,10 @@ async def main():
     parser.add_argument("--runs", default="data/runs", help="where the results go, under <runs>/<name>/")
     parser.add_argument("--reference", default="data/reference", help="where the agency's points of finished rules go")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--threshold", type=float, default=sampling.THRESHOLD_USD,
+                        help="sample a docket whose full reading would cost more than this, in dollars at batch prices")
+    parser.add_argument("--sample", type=int, default=sampling.SAMPLE_SIZE, help="short typed comments read in a sampled docket")
+    parser.add_argument("--force-sample", action="store_true", help="sample even under the threshold, to test sampling")
     args = parser.parse_args()
     if args.name in EVALUATION_LISTS:
         raise SystemExit(f"'{args.name}' is an evaluation list in configs/dockets/. Its folder holds evaluation results "
@@ -114,15 +122,29 @@ async def main():
             print(f"{d}: {mirror.fetch_docket(d)} files fetched")
     dockets = {d: load_labelled_docket(d) for d in docket_ids}
     finished = {d for d, docket in dockets.items() if not args.open and agency_points.eligible_rules(docket)}
+    plans = {}
     for d, docket in dockets.items():
         state = "finished rule" if d in finished else ("open rule (--open)" if args.open else "open rule (no final rule found)")
         print(f"{d}: {len(docket.comments)} comments, {len(docket.unreadable_comments)} unreadable; {state}")
+        plans[d] = sampling.make_plan(docket, args.threshold, args.sample, args.force_sample)
+        plan = plans[d]
+        if plan.sampled:
+            print(f"   reading all of it would cost about ${plan.projected_usd:.2f} (batch), over ${args.threshold:.2f}: sampling")
+            for part, (total, read) in plan.parts.items():
+                print(f"   {part:13} {total:7,} comments, {read:6,} read")
+        else:
+            print(f"   reading all of it: about ${plan.projected_usd:.2f} (batch), read in full")
+        if not args.dry_run:
+            (base / d).mkdir(parents=True, exist_ok=True)
+            plan.save(base / d / "plan.json")
 
     llm = LLM(Store(args.cache), bucket=args.bucket, budget_usd=BUDGETS[args.bucket])
 
     # ---- step 2: both readers ----
-    reader_requests = {(d, model): reader.build_requests(docket, model)
-                       for d, docket in dockets.items() for model in READERS.values()}
+    to_read = {d: {HAIKU: sampling.subset(docket, plans[d].read), SONNET: sampling.subset(docket, plans[d].sonnet)}
+               for d, docket in dockets.items()}
+    reader_requests = {(d, model): reader.build_requests(to_read[d][model], model)
+                       for d in dockets for model in READERS.values()}
     reading = [r for group in reader_requests.values() for r in reader.flatten(group)]
     reference_requests = {d: agency_points.build_requests(dockets[d]) for d in finished}
     listing = [entry.request for entries in reference_requests.values() for entry in entries]
@@ -137,7 +159,8 @@ async def main():
     results = await run(llm, reading + listing, "step 2, read" + (" and list the agency's points" if listing else ""))
 
     claims = {}
-    for d, docket in dockets.items():
+    for d, full in dockets.items():
+        docket = to_read[d][HAIKU]  # every comment read; the Sonnet reader read some or all of them
         outputs = {name: reader.collect(docket, model, reader_requests[(d, model)], results) for name, model in READERS.items()}
         haiku, sonnet = outputs["haiku reader"], outputs["sonnet reader"]
         claims[d] = {

@@ -16,8 +16,6 @@ Usage, from the project root (download the docket first, for example with script
     python scripts/count_distinct.py ICEB-2026-0100 ICEB-2025-0001 --similar 0.8
 """
 import argparse
-import hashlib
-import re
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -27,97 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from pca.data.assemble import load_labelled_docket  # noqa: E402
 from pca.llm import HAIKU, SONNET, Request  # noqa: E402
 from pca.steps import reader  # noqa: E402
-
-SHINGLE = 5      # words per phrase
-HASHES = 64      # MinHash signature length
-BANDS = 16       # 16 bands of 4 rows: pairs above about 0.6 similarity become candidates
-_WORD = re.compile(r"[a-z0-9]+")
-
-
-def words(text: str) -> list[str]:
-    return _WORD.findall(text.lower())
-
-
-def _hash(text: str) -> int:
-    return int.from_bytes(hashlib.blake2b(text.encode(), digest_size=8).digest(), "big")
-
-
-def shingles(tokens: list[str]) -> set[int]:
-    if len(tokens) < SHINGLE:
-        return {_hash(" ".join(tokens))} if tokens else set()
-    return {_hash(" ".join(tokens[i:i + SHINGLE])) for i in range(len(tokens) - SHINGLE + 1)}
-
-
-_EMPTY = 1 << 64
-
-
-def signature(phrases: set[int]) -> tuple[int, ...]:
-    """One-permutation MinHash: each phrase hash falls in one of HASHES bins, and a bin keeps its smallest value.
-
-    One pass over the phrases, so a docket of tens of thousands of comments takes seconds, not minutes.
-    Candidates it finds are checked with the exact similarity, so an approximate signature costs nothing in accuracy.
-    """
-    bins = [_EMPTY] * HASHES
-    for p in phrases:
-        b = p % HASHES
-        v = p // HASHES
-        if v < bins[b]:
-            bins[b] = v
-    return tuple(bins)
-
-
-class Groups:
-    """Union-find over comment indices."""
-
-    def __init__(self, n: int):
-        self.parent = list(range(n))
-
-    def find(self, i: int) -> int:
-        while self.parent[i] != i:
-            self.parent[i] = self.parent[self.parent[i]]
-            i = self.parent[i]
-        return i
-
-    def join(self, a: int, b: int) -> None:
-        a, b = self.find(a), self.find(b)
-        if a != b:
-            self.parent[max(a, b)] = min(a, b)
-
-
-def near_groups(texts: list[str], threshold: float) -> Groups:
-    groups = Groups(len(texts))
-    # identical texts are joined first, and only one of each is hashed
-    first_of: dict[str, int] = {}
-    for i, text in enumerate(texts):
-        key = " ".join(words(text))
-        if key in first_of:
-            groups.join(first_of[key], i)
-        else:
-            first_of[key] = i
-    unique = set(first_of.values())
-    phrases = [shingles(words(t)) if i in unique else set() for i, t in enumerate(texts)]
-    signatures = [signature(p) if p else None for p in phrases]
-    rows = HASHES // BANDS
-    buckets: dict[tuple, list[int]] = defaultdict(list)
-    for i, sig in enumerate(signatures):
-        if sig is None:
-            continue
-        for band in range(BANDS):
-            buckets[(band, sig[band * rows:(band + 1) * rows])].append(i)
-    checked = set()
-    for members in buckets.values():
-        if len(members) < 2:
-            continue
-        first = members[0]
-        for other in members[1:]:  # comparing to the first member is enough to chain a group together
-            pair = (first, other)
-            if pair in checked or groups.find(first) == groups.find(other):
-                continue
-            checked.add(pair)
-            a, b = phrases[first], phrases[other]
-            if len(a & b) / len(a | b) >= threshold:
-                groups.join(first, other)
-    return groups
+from pca.steps.forms import near_groups, words  # noqa: E402
 
 
 def reading_cost(docket, comment_ids: set[str], batch: bool) -> float:

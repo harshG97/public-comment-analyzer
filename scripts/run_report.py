@@ -48,7 +48,7 @@ from pca.evaluation.judge import Match  # noqa: E402
 from pca.evaluation.reference import scored  # noqa: E402
 from pca.llm import LLM  # noqa: E402
 from pca.schemas import Argument, Claim, ReferenceClaim  # noqa: E402
-from pca.steps import agency, report_check, writer  # noqa: E402
+from pca.steps import agency, report_check, sampling, writer  # noqa: E402
 from pca.steps.verifier import rule_name  # noqa: E402
 from pca.store import Store  # noqa: E402
 
@@ -58,26 +58,41 @@ def read_jsonl(path):
         return [json.loads(line) for line in handle if line.strip()]
 
 
-def facts_for(docket, claims, arguments) -> list[tuple[str, str]]:
-    """The facts block, computed from the data."""
+def facts_for(docket, claims, arguments, plan=None) -> list[tuple[str, str]]:
+    """The facts block, computed from the data. plan: how a sampled docket was read; counts that rest on it are weighted."""
+    sampled = plan is not None and plan.sampled
+    weights = plan.weights if sampled else sampling.Weights()
+    read = set(plan.read) if plan is not None else {c.comment_id for c in docket.comments}
     grouped = [a for a in arguments if not a.unclustered]
     with_claims = {c.comment_id for c in claims}
-    cut = sum(c.truncated for c in docket.comments)
+    cut = sum(c.truncated for c in docket.comments if c.comment_id in read)
     by_comment: dict[str, Counter] = {}
     for claim in claims:
         by_comment.setdefault(claim.comment_id, Counter())[claim.stance] += 1
-    leaning = Counter(votes.most_common(1)[0][0] for votes in by_comment.values())
-    kinds = Counter((c.commenter_group or "other") for c in docket.comments if c.comment_id in with_claims)
-    return [
-        ("Comments in the docket", str(len(docket.comments) + len(docket.unreadable_comments))),
-        ("Comments with at least one claim", str(len(with_claims))),
+    leaning, kinds = Counter(), Counter()
+    for comment_id, votes in by_comment.items():
+        leaning[votes.most_common(1)[0][0]] += weights.weight.get(comment_id, 1.0)
+    for c in docket.comments:
+        if c.comment_id in with_claims:
+            kinds[c.commenter_group or "other"] += weights.weight.get(c.comment_id, 1.0)
+    estimate = sampled and bool(weights.estimated)
+
+    def number(n: float) -> str:
+        return f"about {sampling.rounded(n):,}" if estimate else f"{int(round(n))}"
+
+    rows = [("Comments in the docket", str(len(docket.comments) + len(docket.unreadable_comments)))]
+    if sampled:
+        rows += [("Comments read", f"{len(plan.read):,}"), ("Which comments were read", plan.describe())]
+    rows += [
+        ("Comments with at least one claim", number(weights.of(with_claims)) if sampled else str(len(with_claims))),
         ("Comments that could not be read", str(len(docket.unreadable_comments))),
         ("Long comments read only in part", str(cut)),
         ("Claims extracted", str(len(claims))),
         ("Arguments, and points made for them", f"{len(grouped)} arguments, {sum(len(a.points) for a in grouped)} points"),
-        ("Comments by main stance", ", ".join(f"{n} {stance}" for stance, n in leaning.most_common())),
-        ("Comments by kind of commenter", ", ".join(f"{n} {kind}" for kind, n in kinds.most_common())),
+        ("Comments by main stance", ", ".join(f"{number(n)} {stance}" for stance, n in leaning.most_common())),
+        ("Comments by kind of commenter", ", ".join(f"{number(n)} {kind}" for kind, n in kinds.most_common())),
     ]
+    return rows
 
 
 async def main(argv: list[str] | None = None):
@@ -103,7 +118,7 @@ async def main(argv: list[str] | None = None):
     docket_ids = Path(args.dockets).read_text().split()
     base = Path(args.runs) / Path(args.dockets).stem
     llm = LLM(Store(args.cache), bucket=args.bucket, budget_usd=BUDGETS[args.bucket])
-    dockets, claims, arguments = {}, {}, {}
+    dockets, claims, arguments, plans = {}, {}, {}, {}
     for d in docket_ids:
         path = base / d / f"arguments{suffix}.jsonl"
         if not path.exists():
@@ -111,6 +126,11 @@ async def main(argv: list[str] | None = None):
         dockets[d] = load_labelled_docket(d)
         fill_commenter_groups(dockets[d], base / d / "commenters.json")  # only for dockets DOCKET has no labels for
         arguments[d] = [Argument(**row) for row in read_jsonl(path)]
+        if (base / d / "plan.json").exists():  # written by run_docket.py
+            plans[d] = sampling.Plan.load(base / d / "plan.json")
+            if plans[d].sampled:  # every argument and point gets the number of comments it stands for
+                group_of = {c.comment_id: (c.commenter_group or "other") for c in dockets[d].comments}
+                sampling.apply(arguments[d], plans[d].weights, group_of)
         claims[d] = [Claim(**row) for row in read_jsonl(base / d / f"{args.config.replace(' ', '_')}.jsonl")]
 
     async def run(requests, label):
@@ -145,7 +165,7 @@ async def main(argv: list[str] | None = None):
                                                                  points=points.get(d))
     calls = {key: value for key, value in calls.items() if value}
     # the overall sentiment: one small call per docket, shown the counted stances
-    facts = {d: facts_for(dockets[d], claims[d], arguments[d]) for d in docket_ids}
+    facts = {d: facts_for(dockets[d], claims[d], arguments[d], plans.get(d)) for d in docket_ids}
     stances = {d: dict(facts[d])["Comments by main stance"] for d in docket_ids}
     moods = {d: writer.sentiment_request(arguments[d], stances[d], rule_name(dockets[d])) for d in docket_ids}
     moods = {d: request for d, request in moods.items() if request}
@@ -182,7 +202,7 @@ async def main(argv: list[str] | None = None):
         by_model = sum(1 for st in every if st.problems and all(p.startswith("not supported") for p in st.problems))
         kept = [st for st in every if not st.problems]
         cited = {i for st in kept for i in st.argument_ids}  # an argument counts as covered when it or one of its points is cited
-        wide = [a for a in arguments[d] if not a.unclustered and len(a.comment_ids) > 1]
+        wide = [a for a in arguments[d] if not a.unclustered and writer.size(a) > 1]
         covered = sum(a.argument_id in cited for a in wide)
         missing = sum(unchecked[key] for key in unchecked if key[0] == d)
         claims_by_id = {c.claim_id: c for c in claims[d]}
@@ -215,7 +235,8 @@ async def main(argv: list[str] | None = None):
             facts_here.append(("Final rule", f"{why}. This summary covers the comments only.{covers}"))
         mood = sentiment.get(d)
         report = writer.render(title, facts_here, overview, body, arguments[d], f"report_arguments{suffix}.md", after_body,
-                               sentiment=mood[0] if mood else "")
+                               sentiment=mood[0] if mood else "",
+                               weights=plans[d].weights if d in plans and plans[d].sampled else None)
         (base / d / f"sentiment{suffix}.json").write_text(json.dumps(
             {"sentiment": mood[0] if mood else None, "reason": mood[1] if mood else None, "stance_counts": stances[d]}, indent=1),
             encoding="utf-8")
