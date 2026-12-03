@@ -340,6 +340,7 @@ Open rules, single-commenter arguments kept, entry 28 and this run: APHIS-2013-0
 
 - **Reading it.** The fix works, and the prompt alone prevented the error; the code check had nothing to remove. The other change is not from the fix. With the same instruction on single commenters, the writer kept 8 of 34 single-commenter arguments in CMS in one run and 34 of 34 in the next. Its judgement on what to include is not stable from run to run, so one run is not enough to compare prompt variants on this.
 - **Decision.** Keep the one-side rule and the check. For the open-rule report, a choice that should not change from run to run has to be made in code or with a firm rule, not left to judgement. Cost: $0.77.
+- **Then.** Harsh chose to apply the point rule to open rules too: the sections cover only the arguments and points made in at least 5% of the comments (never fewer than 2), chosen in code. Anything one commenter said stays in `report_arguments.md`. On the development set that is 46 of 139 arguments and 58 points. The writer's instruction on single-commenter arguments is no longer used.
 
 ## Choices made without an experiment
 

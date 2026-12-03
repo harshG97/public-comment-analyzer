@@ -29,7 +29,9 @@ one more section, "What the agency answered":
 the points the agency accepted and the most widely made points it did not accept. A file report_agency.md has every
 matched answer in the agency's own words. Both are built in code from data/reference/<docket>.jsonl
 (scripts/build_reference.py) and matches.jsonl (scripts/run_eval.py); the writer never sees the agency's text.
-When either file is missing the rule is treated as open. --no-agency treats every rule as open and writes
+When either file is missing the rule is treated as open: the sections then cover only the arguments and points made
+in several comments (5% of the comments, at least 2), and the rest are in report_arguments.md. --no-agency treats every
+rule as open and writes
 report_<style>_open.md, so the two versions of a finished rule's report sit side by side.
 """
 import argparse
@@ -118,15 +120,19 @@ async def main():
         return await (llm.run_batch(requests) if batch else llm.call_many(requests)) if requests else {}
 
     # ---- finished rules: what the agency answered, and so which arguments the body covers ----
+    # ---- which arguments and points the sections cover (selective style) ----
+    # Widely made ones always; for a finished rule also those the agency answered. Chosen in code, so the same docket
+    # gives the same choice on every run. The complete style covers everything.
     answers, chosen, points, bar = {}, {}, {}, {}
     for d in docket_ids:
         reference_path, matches_path = Path(args.reference) / f"{d}.jsonl", base / d / "matches.jsonl"
         if not args.no_agency and reference_path.exists() and matches_path.exists():
             answers[d] = agency.build(scored([ReferenceClaim(**row) for row in read_jsonl(reference_path)]),
                                       [Match(**row) for row in read_jsonl(matches_path)], arguments[d], dockets[d].final_rules)
-            bar[d] = agency.many(len(dockets[d].comments))  # "widely made" rises with the size of the docket
-            chosen[d] = agency.selected(answers[d], arguments[d], bar[d])
-            points[d] = agency.selected_points(answers[d], arguments[d], bar[d])
+        bar[d] = agency.many(len(dockets[d].comments))  # "widely made" rises with the size of the docket
+        if args.style == "selective":
+            chosen[d] = agency.selected(answers.get(d, []), arguments[d], bar[d])
+            points[d] = agency.selected_points(answers.get(d, []), arguments[d], bar[d])
 
     # ---- round 1: the writer ----
     calls = {}  # (docket, kind, topic) -> (request, arguments shown)
@@ -204,7 +210,9 @@ async def main():
                                "comments, and those the agency answered. What the agency answered is at the end"))
         else:
             why = "Left out of this run" if args.no_agency else "Not in the data"
-            facts_here.append(("Final rule", f"{why}. This summary covers the comments only"))
+            covers = (f" The sections below cover the arguments and points made in at least {bar[d]} comments; "
+                      f"the rest are in report_arguments{suffix}.md") if d in chosen else ""
+            facts_here.append(("Final rule", f"{why}. This summary covers the comments only.{covers}"))
         mood = sentiment.get(d)
         report = writer.render(title, facts_here, overview, body, arguments[d], f"report_arguments{suffix}.md", after_body,
                                sentiment=mood[0] if mood else "")
@@ -253,6 +261,11 @@ async def main():
     open_rules = [d for d in docket_ids if d not in answered]
     if open_rules:
         print(f"\ntreated as open rules (no agency answers): {', '.join(open_rules)}")
+        for d in open_rules:
+            if d in chosen:
+                listed = sum(len(points[d][a]) for a in chosen[d])
+                print(f"  {d:26} sections cover {len(chosen[d])} of {len(writer.ranked(arguments[d]))} arguments and {listed} points, "
+                      f"each made in at least {bar[d]} comments")
     print("\nspend so far:")
     for line in llm.store.summary():
         if line["purpose"].startswith(("writer", "report")):
