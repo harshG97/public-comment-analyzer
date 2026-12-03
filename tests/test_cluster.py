@@ -27,7 +27,8 @@ def test_listing_requests_and_what_comes_back():
     assert request.user == "RULE: Widget safety (X)\n\nCLAIMS\n[1] Extend the deadline to 90 days.\n[2] Keep the exemption."
     topics = induce_request(claims, "topics")
     assert topics.purpose == "cluster_topics" and topics.user.startswith("Return about 3 topics.\n\nCLAIMS")
-    assert [topics_wanted(n) for n in (10, 450, 3434, 100000)] == [3, 3, 23, 25]
+    assert [topics_wanted(n) for n in (10, 450, 3434, 100000)] == [3, 3, 3, 25]  # about one per 1,000 claims, 3 to 25
+    assert [topics_wanted(n, topic_size=150) for n in (450, 3434)] == [3, 23]
     reply = {"points": [{"title": "Longer deadline", "statement": "The deadline  should be 90 days."},
                         {"title": " ", "statement": "No title."}]}
     assert [(g.title, g.text) for g in parse_groups(Result("k", reply), "points")] == [
@@ -148,7 +149,8 @@ def test_arguments_taking_the_same_position_in_different_topics_are_joined():
 
 def test_topics_and_joins_scale_with_options():
     from pca.steps import cluster
-    assert cluster.topics_wanted(40_000) == 25 and cluster.topics_wanted(40_000, max_topics=100) == 100
+    assert cluster.topics_wanted(40_000) == 25 and cluster.topics_wanted(40_000, max_topics=100) == 40
+    assert cluster.topics_wanted(40_000, max_topics=100, topic_size=150) == 100
     assert cluster.topics_wanted(200) == 3
     from pca.schemas import Argument
     arguments = [Argument(argument_id=f"X::arg::{i}", docket_id="X", provision_id="general", text="t", stance="oppose",

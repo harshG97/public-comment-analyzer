@@ -61,7 +61,8 @@ SPLIT_ABOVE = 1100     # a docket with more claims than this is split into topic
 INDUCE_SAMPLE = 1100   # most claims shown when listing topics or points; a larger pile is sampled
 LIST_SMALL = 300       # listing calls that show up to this many claims keep the output limit they always had
 LIST_MAX_TOKENS = 21000  # for larger listings: about twice the longest seen, and under the limit for live calls
-TOPIC_SIZE = 150       # claims per topic to aim for. Smaller topics scatter claims that make the same point
+TOPIC_SIZE = 1000      # claims per topic to aim for when a docket is split. Was 150: smaller piles scattered claims
+                       # that make the same point and made many more points and arguments (entries 33 to 35)
 ASSIGN_CHUNK = 40      # claims per assignment call
 MIN_TOPIC = 5          # a topic with fewer claims is folded into "Other"
 MAX_TOPICS = 25        # most topics asked for. A very large docket may raise it, so piles stay near TOPIC_SIZE

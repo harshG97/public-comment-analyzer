@@ -47,7 +47,7 @@ from pca.data.mirrulations import MirrulationsStore  # noqa: E402
 from pca.evaluation import judge  # noqa: E402
 from pca.evaluation import reference as agency_points  # noqa: E402
 from pca.llm import HAIKU, LLM, SONNET  # noqa: E402
-from pca.steps import reader, sampling  # noqa: E402
+from pca.steps import cluster, reader, sampling  # noqa: E402
 from pca.steps.merge import merge_claims  # noqa: E402
 from pca.store import Store  # noqa: E402
 
@@ -97,7 +97,7 @@ async def main():
     parser.add_argument("--force-sample", action="store_true", help="sample even under the threshold, to test sampling")
     parser.add_argument("--long-sample", type=int, default=None,
                         help="in a sampled docket, read only a random this many long typed comments (default: all of them)")
-    parser.add_argument("--topic-size", type=int, default=150, help="passed to run_cluster.py")
+    parser.add_argument("--topic-size", type=int, default=cluster.TOPIC_SIZE, help="passed to run_cluster.py")
     parser.add_argument("--limit", type=int, default=0,
                         help="for tests: read only a random this many of the comments the plan reads. Use with --no-report")
     parser.add_argument("--no-report", action="store_true", help="stop after clustering")
