@@ -47,6 +47,12 @@ All runs are from 2 December 2026. "Dev set" is the five small dockets in `dev_s
 | 33 | Listing points from the whole docket, without topics, on the two 140-comment dockets | As good or better on both, and much better on the hawk docket (kept apart by argument 69.5% to 98.2%); about 40% cheaper; points are coarser | Adopted: no topics up to 1,100 claims |
 | 34 | The slice again, cheap settings with piles of about 1,000 claims | About $0.65 against $0.98 (small piles) and $2.41 (current); kept apart by argument 96.6%, but 6.2% of claims unplaced | Pending |
 | 35 | The four featured dockets, finished and open reports, with the current pipeline | Sentiment right on all four, including the first "neutral". One clustering call failed silently, and the `--open` run clustered again, so the EPA finished report no longer matched its arguments file. EPA's clustering is fragmented (263 arguments) | Retry failed calls, warn when any still fail, reuse arguments; piles of about 1,000 claims for split dockets |
+| 36 | Stratified sampling with three embedding models, on samples of 15 to 34 comments | No variant clearly better than random | Random stays the default |
+| 37 | The featured dockets after the fixes | No failed calls; arguments reused across reports; EPA sentiment moved from neutral to against on the same counts; "A commenter said" over many comments | Counts fix the opening; counted stances shown with the sentiment |
+| 38 | Piles by embedding on the ICE slice; why EPA has many arguments | Embedding piles mix issues (kept apart 80.8% against 96.6%). EPA's arguments are mostly single-company requests | Keep topics |
+| 39 | Sampling checked at full scale on ICEB-2025-0001 | Stance within half a point; counts good above 100 short commenters, rough below 20. Gemma groups sharpen only the largest counts | Random by default; ranges or sizes for uncertain counts |
+| 40 | The full ICEB-2025-0001 run | $19.08; a projection off by the settings left out; 883 claims lost to a listing cut off four times; joining ran 25 steps | Report kept; fixes for cut-off calls and the joining loop |
+| 41 | The ICE report's largest section was missing | A writing call with 576 points was cut off. Written in parts, the report covered everything in 18,287 words | Answered points need 1% of comments on large dockets: 4,308 words, 25 of 25 arguments |
 
 ## Entries
 
@@ -589,4 +595,4 @@ With $29.05 spent and $35.95 left, the split was changed: $9 for the remaining b
 
 ## Spend
 
-$46.18 of $65 after entry 35: development $16.17, evaluation $19.74, featured $10.27.
+$69.64 in the ledger after entry 41: development $16.17, evaluation $19.74, featured $31.74, live $1.99. The ledger counts about 14% more than the console bills (RESULTS.md, section 12).
