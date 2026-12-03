@@ -36,6 +36,7 @@ All runs are from 2 December 2026. "Dev set" is the five small dockets in `dev_s
 | 22 | Shortening the report by combining statements | Two attempts made it longer, and a new check deleted good statements | Stop tuning. Keep the complete version; "At a glance" is the short read |
 | 23 | Writer styles side by side: selective and complete | Selective is a third shorter but leaves out a fifth of the agency points the readers found | Superseded by 24 |
 | 24 | Selective writer with an explicit test for single-commenter arguments, public audience | Every argument came in: 93 of 93. Selective is now as complete as complete, at 9,219 words against 10,029 | Keep the test. Small dockets cannot be shortened by a content rule |
+| 25 | Finished rules: sections limited to widely made or answered arguments; sentiment label added | 76 of 139 arguments, but only 8% fewer words. The length is in single-comment points inside widely made arguments | Open: apply the same rule to points |
 
 ## Entries
 
@@ -243,6 +244,26 @@ Agency points carried, by docket (selective, complete, of found): APHIS-2013-005
 - **Limits.** Five small dockets. On a large docket more single-commenter arguments may be general, so the test may cut more there. Not tried.
 - **Decision.** Keep the test. On small dockets the length of the summary follows the number of distinct arguments, and no rule about content shortens it without losing something the agency answered. "At a glance" (about 140 to 220 words) is the short read. Cost: $0.60.
 
+### 25. Finished rules: fewer arguments in the sections, and a sentiment label
+
+- **Question.** For a finished rule, does covering only the arguments made in 2 or more comments and the arguments the agency answered make the summary shorter? And does a model's overall sentiment label look sensible?
+- **Change.** Code chooses the arguments from the judge's matches and the writer is told to cover each one. For open rules the single-commenter rule became judgement with a guideline (not run on its own yet). A small call labels the comments in favour, neutral or against. The section listing removed statements was dropped from the report.
+- **Result.** Five development dockets, summary without the agency section.
+
+| | Entry 24 (all arguments) | This run |
+|---|---|---|
+| Arguments in the sections | 139 | 76 (46 widely made, 30 from one comment and answered) |
+| Chosen arguments cited | | 76 of 76 |
+| Words | 9,219 | 8,442 |
+| Statements written, kept | 266, 262 | 232, 232 |
+
+By docket, words before and after: APHIS-2013-0055 2,105 and 2,223. CMS-2018-0110 1,882 and 1,180. EPA-R05-OAR-2021-0536 2,719 and 2,824. FAA-2017-0782 1,222 and 927. FWS-R1-ES-2022-0061 1,291 and 1,288.
+
+- **Reading it.** Dropping 63 arguments saved 8% of the words. Single-commenter arguments were never the bulk: they get one statement each. Of 202 statements in the sections, 163 are about widely made arguments, and 100 of those rest only on points that one comment made. Given fewer arguments, the writer also went further into the points of the ones left, so two dockets grew. The rule has to work on points to shorten anything. Estimate from this run's statements: showing the writer only points made in 2 or more comments or answered by the agency removes 83 of the 218 points and about a third of the words in the sections (5,301 to roughly 3,600).
+- **Sentiment.** All five dockets were labelled in favour. The reasons hold up against the counted stances, including the two where most comments ask for changes (APHIS: 8 modify, 1 support, 1 unclear; the model read the changes as technical adjustments that accept the rule). All five agreeing means the label has not been tested on a docket that is against or divided. The hawk docket (131 of 140 comments oppose delisting) is the obvious check.
+- **Checks.** No statement removed by code or by the model in this run.
+- **Decision.** Open. Either apply the rule to points or accept the length. Cost: $0.53.
+
 ## Choices made without an experiment
 
 | Choice | Why | Open risk |
@@ -261,4 +282,4 @@ With $29.05 spent and $35.95 left, the split was changed: $9 for the remaining b
 
 ## Spend
 
-$32.73 of $65 after entry 24: development $12.99, evaluation $19.74.
+$33.26 of $65 after entry 25: development $13.52, evaluation $19.74.
