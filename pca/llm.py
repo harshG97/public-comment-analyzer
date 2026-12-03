@@ -16,7 +16,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Callable
 
 from pca.store import Store
@@ -25,6 +25,7 @@ HAIKU, SONNET, OPUS = "claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"
 MEASURED_CHARS_PER_TOKEN = 3.05  # median on real comments, scripts/check_anthropic.py
 CACHE_WRITE_MULTIPLIER = 1.25    # 5-minute cache write, relative to base input
 BATCH_DISCOUNT = 0.5
+RETRY_MAX_TOKENS = 21000          # output room for a retried call; live calls without streaming stay under about 21,333
 LONG_PROMPT_TOKENS = 100_000     # Haiku 5.5 bills 5x above this prompt size
 LONG_PROMPT_MULTIPLIER = 5.0
 
@@ -253,6 +254,28 @@ class LLM:
                 self._record(request, usage, cost, "live-failed")  # failed attempts are still paid for
                 error = str(failure)
         return Result(request.key, None, error=error)
+
+    async def run_all(self, requests: list[Request], batch: bool) -> tuple[dict[str, Result], list[Request]]:
+        """Run requests live or as a batch, and retry once the ones that failed.
+
+        A retry gets RETRY_MAX_TOKENS of output room, since the usual failure is a long answer cut off at its limit.
+        Results are keyed by the original requests. Returns the results and the requests that failed twice; the
+        caller must say so, because a step that goes on without them is incomplete.
+        """
+        requests = list({r.key: r for r in requests}.values())
+        if not requests:
+            return {}, []
+        results = await (self.run_batch(requests) if batch else self.call_many(requests))
+        failed = [r for r in requests if not (results.get(r.key) and results[r.key].ok)]
+        if failed:
+            self.log(f"retrying {len(failed)} failed call(s) with up to {RETRY_MAX_TOKENS:,} output tokens")
+            again = {r.key: replace(r, max_tokens=max(r.max_tokens, RETRY_MAX_TOKENS)) for r in failed}
+            retried = await (self.run_batch(list(again.values())) if batch else self.call_many(list(again.values())))
+            for key, request in again.items():
+                if retried.get(request.key) and retried[request.key].ok:
+                    results[key] = retried[request.key]
+            failed = [r for r in failed if not (results.get(r.key) and results[r.key].ok)]
+        return results, failed
 
     async def call_many(self, requests: list[Request]) -> dict[str, Result]:
         unique = {r.key: r for r in requests}

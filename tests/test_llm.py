@@ -116,3 +116,31 @@ def test_batch_reports_failed_items_and_dry_run_submits_nothing(tmp_path):
     assert batch_client.created == [] and llm.projected_cost([request("a"), request("b")]) > 0
     results = asyncio.run(llm.run_batch([request("a"), request("b")], poll_seconds=0))
     assert results[request("a").key].ok and not results[request("b").key].ok
+
+
+def test_failed_calls_are_retried_once_with_more_output_room(tmp_path):
+    from pca.llm import RETRY_MAX_TOKENS, Result
+
+    class Flaky(LLM):
+        seen = []
+
+        async def call_many(self, requests):
+            self.seen.extend(r.max_tokens for r in requests)
+            # a call fails while its output limit is small, as a long answer cut off would
+            return {r.key: Result(r.key, {"ok": 1} if r.max_tokens >= RETRY_MAX_TOKENS or r.user == "short" else None,
+                                  error=None if r.max_tokens >= RETRY_MAX_TOKENS or r.user == "short" else "stopped early")
+                    for r in requests}
+
+    llm = Flaky(Store(tmp_path / "c.db"), bucket="test")
+    short = Request(model=HAIKU, system="s", user="short", schema={}, purpose="t", max_tokens=16000)
+    long = Request(model=HAIKU, system="s", user="long", schema={}, purpose="t", max_tokens=16000)
+    results, failed = asyncio.run(llm.run_all([short, long, long], batch=False))
+    assert failed == [] and results[short.key].ok and results[long.key].ok  # keyed by the original request
+    assert sorted(llm.seen) == [16000, 16000, RETRY_MAX_TOKENS]               # one retry, for the one that failed
+
+    class Broken(Flaky):
+        async def call_many(self, requests):
+            return {r.key: Result(r.key, None, error="overloaded") for r in requests}
+
+    results, failed = asyncio.run(Broken(Store(tmp_path / "d.db"), bucket="test").run_all([short], batch=False))
+    assert failed == [short] and not results[short.key].ok

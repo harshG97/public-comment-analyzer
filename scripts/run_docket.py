@@ -101,6 +101,8 @@ async def main():
     parser.add_argument("--limit", type=int, default=0,
                         help="for tests: read only a random this many of the comments the plan reads. Use with --no-report")
     parser.add_argument("--no-report", action="store_true", help="stop after clustering")
+    parser.add_argument("--recluster", action="store_true",
+                        help="cluster again even when arguments from the same claims and settings exist")
     parser.add_argument("--effort", choices=["default", "low"], default="default", help="passed to run_cluster.py")
     parser.add_argument("--assign-model", choices=["sonnet", "haiku"], default="sonnet", help="passed to run_cluster.py")
     parser.add_argument("--max-topics", type=int, default=25, help="passed to run_cluster.py")
@@ -211,8 +213,28 @@ async def main():
     common = ["--dockets", str(docket_list), "--mode", args.mode, "--bucket", args.bucket, "--runs", str(runs), "--cache", args.cache]
     report_flags = ["--reference", args.reference]
     print("\n---- step 4, group the claims into points and arguments ----")
-    await load_script("run_cluster").main(common + ["--effort", args.effort, "--assign-model", args.assign_model,
-                                                     "--max-topics", str(args.max_topics), "--topic-size", str(args.topic_size)])
+    clusterer = load_script("run_cluster")
+    cluster_argv = common + ["--effort", args.effort, "--assign-model", args.assign_model,
+                             "--max-topics", str(args.max_topics), "--topic-size", str(args.topic_size)]
+    wanted = clusterer.settings(clusterer.build_parser().parse_args(cluster_argv))
+    # arguments built from the same claims with the same settings, and with no failed calls, are reused: a second
+    # report for the same docket (for example --open) then refers to exactly the same arguments as the first
+    to_cluster = []
+    for d in docket_ids:
+        meta = base / d / "arguments.meta.json"
+        reuse = False
+        if meta.exists() and not args.recluster:
+            saved = json.loads(meta.read_text(encoding="utf-8"))
+            reuse = (saved.get("complete") and saved.get("settings") == wanted
+                     and saved.get("claims_sha256") == clusterer.claims_digest(base / d / "both_readers.jsonl"))
+        if reuse:
+            print(f"{d}: reusing its arguments (same claims and settings; --recluster to cluster again)")
+        else:
+            to_cluster.append(d)
+    if to_cluster:
+        docket_list.write_text("\n".join(to_cluster) + "\n", encoding="utf-8")
+        await clusterer.main(cluster_argv)
+        docket_list.write_text("\n".join(docket_ids) + "\n", encoding="utf-8")
     if args.no_report:
         print(f"\nstopped after clustering (--no-report). Results are in {base}/<docket>/")
         return

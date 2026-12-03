@@ -65,7 +65,7 @@ TOPIC_SIZE = 150       # claims per topic to aim for. Smaller topics scatter cla
 ASSIGN_CHUNK = 40      # claims per assignment call
 MIN_TOPIC = 5          # a topic with fewer claims is folded into "Other"
 MAX_TOPICS = 25        # most topics asked for. A very large docket may raise it, so piles stay near TOPIC_SIZE
-JOIN_MAX = 150         # most arguments in one call of round 6; more are joined in steps (join_steps)
+JOIN_MAX = 100         # most arguments in one call of round 6; more are joined in steps. 150 once ran out of output room
 
 _GROUP = {"type": "object",
           "properties": {"title": {"type": "string"}, "description": {"type": "string"}},

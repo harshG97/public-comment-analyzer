@@ -20,7 +20,9 @@ Add --dry-run to see a rough cost without calling the API.
 """
 import argparse
 import asyncio
+import hashlib
 import json
+from collections import Counter
 import sys
 from pathlib import Path
 
@@ -42,6 +44,16 @@ MODELS = {"sonnet": SONNET, "haiku": HAIKU}
 def read_jsonl(path):
     with open(path, encoding="utf-8") as handle:
         return [json.loads(line) for line in handle if line.strip()]
+
+
+def claims_digest(path) -> str:
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def settings(args) -> dict:
+    """The clustering settings that change the result. Two runs with the same claims and settings can share arguments."""
+    return {k: getattr(args, k) for k in ("config", "assign_model", "effort", "max_topics", "topic_size", "split_above",
+                                           "induce_sample", "join_max")}
 
 
 def render(docket, arguments, claims_by_id) -> str:
@@ -68,7 +80,7 @@ def render(docket, arguments, claims_by_id) -> str:
     return "\n".join(lines)
 
 
-async def main(argv: list[str] | None = None):
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser()
     parser.add_argument("--dockets", required=True, help="file with one docket ID per line")
     parser.add_argument("--config", default="both readers", help="which configuration's claims to cluster")
@@ -94,6 +106,11 @@ async def main(argv: list[str] | None = None):
     parser.add_argument("--runs", default="data/runs")
     parser.add_argument("--cache", default=".cache/pca.db")
     parser.add_argument("--dry-run", action="store_true")
+    return parser
+
+
+async def main(argv: list[str] | None = None):
+    parser = build_parser()
     args = parser.parse_args(argv)
     batch = args.mode == "batch"
     assign_model = MODELS[args.assign_model]
@@ -114,11 +131,15 @@ async def main(argv: list[str] | None = None):
         claims[d] = [Claim(**row) for row in read_jsonl(path)]
     rules = {d: rule_name(dockets[d]) for d in docket_ids}
 
+    failures = []  # (label, purpose) of calls that failed even after a retry
+
     async def run(requests, label):
         requests = list(requests)
         if requests:
             print(f"{label}: {len(requests)} calls, projected ${llm.projected_cost(requests, batch=batch):.2f} ({args.mode})")
-        return await (llm.run_batch(requests) if batch else llm.call_many(requests)) if requests else {}
+        results, failed = await llm.run_all(requests, batch)
+        failures.extend((label, r.purpose) for r in failed)
+        return results
 
     big = [d for d in docket_ids if len(claims[d]) > args.split_above]
     total_tokens = sum(len(c.text) for d in docket_ids for c in claims[d]) / MEASURED_CHARS_PER_TOKEN
@@ -213,6 +234,10 @@ async def main(argv: list[str] | None = None):
         arguments = built[d]
         by_id = {c.claim_id: c for c in claims[d]}
         (base / d / f"arguments{suffix}.jsonl").write_text("".join(a.model_dump_json() + "\n" for a in arguments), encoding="utf-8")
+        # what these arguments were built from, so run_docket.py can reuse them instead of clustering again
+        (base / d / f"arguments{suffix}.meta.json").write_text(json.dumps(
+            {"claims_sha256": claims_digest(base / d / f"{name}.jsonl"), "settings": settings(args),
+             "complete": not failures}, indent=1), encoding="utf-8")
         (base / d / f"arguments{suffix}.md").write_text(render(dockets[d], arguments, by_id), encoding="utf-8")
 
         grouped = [a for a in arguments if not a.unclustered]
@@ -245,6 +270,11 @@ async def main(argv: list[str] | None = None):
     print("'together': pairs of claims the judge matched to the same agency point, and the share that share a point, or an argument.")
     print("'apart': pairs matched to different agency points, and the share kept in different points, or arguments.")
     print(f"wrote arguments{suffix}.jsonl and arguments{suffix}.md in each docket folder under {base}/")
+    if failures:
+        print(f"\nWARNING: {len(failures)} call(s) failed even after a retry: "
+              + "; ".join(f"{n} in {label}" for label, n in Counter(label for label, _ in failures).items())
+              + ". The claims or points they covered were left ungrouped, so these arguments are incomplete. "
+              "Run the same command again to retry them; everything else comes from the cache.")
     print("\nspend so far:")
     for line in llm.store.summary():
         if line["purpose"].startswith("cluster"):

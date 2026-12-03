@@ -133,11 +133,15 @@ async def main(argv: list[str] | None = None):
                 sampling.apply(arguments[d], plans[d].weights, group_of)
         claims[d] = [Claim(**row) for row in read_jsonl(base / d / f"{args.config.replace(' ', '_')}.jsonl")]
 
+    failures = []  # (label, purpose) of calls that failed even after a retry
+
     async def run(requests, label):
         requests = list(requests)
         if requests:
             print(f"{label}: {len(requests)} calls, projected ${llm.projected_cost(requests, batch=batch):.2f} ({args.mode})")
-        return await (llm.run_batch(requests) if batch else llm.call_many(requests)) if requests else {}
+        results, failed = await llm.run_all(requests, batch)
+        failures.extend((label, r.purpose) for r in failed)
+        return results
 
     # ---- finished rules: what the agency answered, and so which arguments the body covers ----
     # ---- which arguments and points the sections cover (selective style) ----
@@ -263,6 +267,9 @@ async def main(argv: list[str] | None = None):
     print("'by model': statements the clean-context check found unsupported by the arguments they cite."
           if args.model_check else "the model check is off (--model-check turns it on), so 'by model' and 'unchecked' are 0.")
     print("removed statements are not shown in the report; they are in the JSON file with the reason.")
+    if failures:
+        print(f"\nWARNING: {len(failures)} writer call(s) failed even after a retry, so parts of these reports are missing. "
+              "Run the same command again to retry them; everything else comes from the cache.")
     print("\noverall sentiment (the model's label; the counts are from the data):")
     for d in docket_ids:
         print(f"  {d:26} {(sentiment.get(d) or ('no label',))[0]:10} {stances[d]}")
