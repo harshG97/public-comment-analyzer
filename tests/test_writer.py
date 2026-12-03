@@ -152,3 +152,14 @@ def test_the_sentiment_call_sees_counts_and_returns_one_of_three_labels():
     assert parse_sentiment(Result(key="k", data={"sentiment": "against", "reason": " Most  oppose. "})) == ("against", "Most oppose.")
     assert parse_sentiment(Result(key="k", data={"sentiment": "mixed", "reason": ""})) is None
     assert parse_sentiment(None) is None and parse_sentiment(Result(key="k", data=None, error="x")) is None
+
+
+def test_a_writer_given_chosen_arguments_is_told_to_cover_each_one():
+    arguments = make()
+    usual, _ = build_request(arguments, "sections", "Widget safety (X)")
+    chosen, shown = build_request(arguments[:1], "sections", "Widget safety (X)", chosen=True)
+    assert "Cover every argument that more than one commenter made." in usual.user
+    assert "Every argument in this list was chosen for the summary. Cover each one." in chosen.user
+    assert [a.title for a in shown] == ["Keep the exemption"] and chosen.system == usual.system
+    overview, _ = build_request(arguments, "overview", chosen=True)  # the overview is the same either way
+    assert overview.user == build_request(arguments, "overview")[0].user

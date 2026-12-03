@@ -59,6 +59,9 @@ _SECTIONS = "Return the sections of the summary. Group related arguments under a
 #              complete record, and for a finished rule steps/agency.py lists every argument the agency answered.
 #   complete   written for agency staff. The writer must cover every argument, with rules for how many statements each
 #              gets, and is shown which single-commenter points share a comment. About half as long again on the dev set.
+# For a finished rule the caller has already chosen the arguments (steps/agency.py), so the selective writer covers all it is shown.
+_CHOSEN = (_SECTIONS + "Every argument in this list was chosen for the summary. Cover each one. This replaces the rule about "
+           "using your judgement on arguments made by a single commenter: here each of them gets one statement.")
 STYLES = {
     "selective": {"prompt": "writer", "tags": False,
                   "overview": _OVERVIEW, "sections": _SECTIONS + "Cover every argument that more than one commenter made."},
@@ -164,9 +167,13 @@ def parse_sentiment(result: Result | None) -> tuple[str, str] | None:
 
 
 def build_request(arguments: list[Argument], kind: str, rule: str = "", topic: str = "",
-                  model: str = SONNET, style: str = "selective") -> tuple[Request, list[Argument]] | None:
-    """A writer call and the arguments it shows, in the order they are numbered. None when there is nothing to write about."""
+                  model: str = SONNET, style: str = "selective", chosen: bool = False) -> tuple[Request, list[Argument]] | None:
+    """A writer call and the arguments it shows, in the order they are numbered. None when there is nothing to write about.
+
+    chosen: the caller has already picked the arguments to cover, so a sections call is told to cover every one.
+    """
     settings = STYLES[style]
+    instruction = _CHOSEN if chosen and kind == "sections" and style == "selective" else settings[kind]
     shown = ranked(arguments)[:OVERVIEW_ARGUMENTS if kind == "overview" else SECTION_ARGUMENTS]
     if not shown:
         return None
@@ -174,7 +181,7 @@ def build_request(arguments: list[Argument], kind: str, rule: str = "", topic: s
     request = Request(
         model=model,
         system=load_prompt(settings["prompt"]),
-        user=f"{header}\n{settings[kind]}\n\nARGUMENTS\n{listing(shown, settings['tags'])}".strip(),
+        user=f"{header}\n{instruction}\n\nARGUMENTS\n{listing(shown, settings['tags'])}".strip(),
         schema=SCHEMAS[kind],
         purpose=f"writer_{kind}",
         max_tokens=16000,

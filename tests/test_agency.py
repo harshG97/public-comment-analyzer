@@ -110,3 +110,11 @@ def test_an_open_rule_has_no_agency_section():
     assert agency.build([], [], arguments, rules) == []
     report = render("Widget rule", [("Final rule", "Not in the data")], [], [], arguments, "report_arguments.md")
     assert "What the agency answered" not in report
+
+
+def test_a_finished_rule_covers_widely_made_arguments_and_those_the_agency_answered():
+    arguments, references, matches, rules = make()
+    answers = agency.build(references, matches, arguments, rules)
+    # 1 and 2 are made in several comments; 4 is from one comment but answered; 3 is from one comment and unanswered
+    assert agency.selected(answers, arguments) == {"X-1::arg::1", "X-1::arg::2", "X-1::arg::4"}
+    assert agency.selected([], arguments) == {"X-1::arg::1", "X-1::arg::2"}
