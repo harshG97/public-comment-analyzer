@@ -53,15 +53,13 @@ _OVERVIEW = ("Return an overview: three to six statements that tell a reader wha
              "starting with the most widely made positions and including the main disagreement if there is one.")
 _SECTIONS = "Return the sections of the summary. Group related arguments under a short heading, and under each heading write the statements. "
 # Two styles of summary. Both get the same checks, counts and arguments file.
-#   selective  written for the public. The writer must cover every argument made by more than one commenter, and uses
-#              its judgement on single-commenter arguments, with a guideline: worth one statement when it asks for a
-#              specific change, challenges the legal basis, disputes a fact or gives a new reason. The arguments file is the
+#   selective  written for the public. Code chooses the arguments and points to cover (widely made ones, and for a
+#              finished rule those the agency answered) and the writer covers each. The arguments file is the
 #              complete record, and for a finished rule steps/agency.py lists every argument the agency answered.
 #   complete   written for agency staff. The writer must cover every argument, with rules for how many statements each
 #              gets, and is shown which single-commenter points share a comment. About half as long again on the dev set.
 # For a finished rule the caller has already chosen the arguments (steps/agency.py), so the selective writer covers all it is shown.
-_CHOSEN = (_SECTIONS + "Every argument in this list was chosen for the summary. Cover each one. This replaces the rule about "
-           "using your judgement on arguments made by a single commenter: here each of them gets one statement. "
+_CHOSEN = (_SECTIONS + "Every argument in this list was chosen for the summary. Cover each one. "
            "Only some of an argument's points are listed, so their numbers can skip; cite a point by the number shown.")
 STYLES = {
     "selective": {"prompt": "writer", "tags": False,
