@@ -36,7 +36,8 @@ All runs are from 2 December 2026. "Dev set" is the five small dockets in `dev_s
 | 22 | Shortening the report by combining statements | Two attempts made it longer, and a new check deleted good statements | Stop tuning. Keep the complete version; "At a glance" is the short read |
 | 23 | Writer styles side by side: selective and complete | Selective is a third shorter but leaves out a fifth of the agency points the readers found | Superseded by 24 |
 | 24 | Selective writer with an explicit test for single-commenter arguments, public audience | Every argument came in: 93 of 93. Selective is now as complete as complete, at 9,219 words against 10,029 | Keep the test. Small dockets cannot be shortened by a content rule |
-| 25 | Finished rules: sections limited to widely made or answered arguments; sentiment label added | 76 of 139 arguments, but only 8% fewer words. The length is in single-comment points inside widely made arguments | Open: apply the same rule to points |
+| 25 | Finished rules: sections limited to widely made or answered arguments; sentiment label added | 76 of 139 arguments, but only 8% fewer words. The length is in single-comment points inside widely made arguments | Apply the same rule to points (entry 26) |
+| 26 | Finished rules: the rule applied to points as well | Sections 29% shorter (5,301 to 3,772 words). Two widely made arguments lost their only statement to the check | Adopted. A fallback for arguments the check empties is open |
 
 ## Entries
 
@@ -262,7 +263,26 @@ By docket, words before and after: APHIS-2013-0055 2,105 and 2,223. CMS-2018-011
 - **Reading it.** Dropping 63 arguments saved 8% of the words. Single-commenter arguments were never the bulk: they get one statement each. Of 202 statements in the sections, 163 are about widely made arguments, and 100 of those rest only on points that one comment made. Given fewer arguments, the writer also went further into the points of the ones left, so two dockets grew. The rule has to work on points to shorten anything. Estimate from this run's statements: showing the writer only points made in 2 or more comments or answered by the agency removes 83 of the 218 points and about a third of the words in the sections (5,301 to roughly 3,600).
 - **Sentiment.** All five dockets were labelled in favour. The reasons hold up against the counted stances, including the two where most comments ask for changes (APHIS: 8 modify, 1 support, 1 unclear; the model read the changes as technical adjustments that accept the rule). All five agreeing means the label has not been tested on a docket that is against or divided. The hawk docket (131 of 140 comments oppose delisting) is the obvious check.
 - **Checks.** No statement removed by code or by the model in this run.
-- **Decision.** Open. Either apply the rule to points or accept the length. Cost: $0.53.
+- **Decision.** Apply the rule to points (entry 26). Cost: $0.53.
+
+### 26. Finished rules: the same rule for points
+
+- **Question.** Does listing only the points made in 2 or more comments or answered by the agency shorten the sections as estimated?
+- **Change.** Under each chosen argument the writer is shown only those points (135 of 218). A point that was not listed cannot be cited.
+- **Result.** Five development dockets.
+
+| | Entry 25 | This run |
+|---|---|---|
+| Words in the sections | 5,301 | 3,772 |
+| Words in the summary, without the agency section | 8,442 | 6,647 |
+| Statements written, kept | 232, 232 | 171, 169 |
+| Listed points cited | | 131 of 135 |
+| Chosen arguments cited | 76 of 76 | 74 of 76 |
+
+Summary words by docket: APHIS-2013-0055 1,675. CMS-2018-0110 908. EPA-R05-OAR-2021-0536 2,033. FAA-2017-0782 884. FWS-R1-ES-2022-0061 1,147.
+
+- **Reading it.** The estimate was about a third and the sections came out 29% shorter. The writer did not fill the space this time: words per statement stayed at 25 to 28. The two chosen arguments that are not cited are both widely made ("Explain the 5% threshold" in APHIS, "Do not restrict opioid and pain medication access" in CMS). In each the writer wrote one statement and the model check removed it for going slightly beyond the cited points. With fewer statements per argument, one removal can now empty an argument.
+- **Decision.** Adopted for finished rules. Open: a fallback when the check removes the only statement on a chosen argument, either a second attempt or a line built in code from the argument's own text. Cost: $0.30.
 
 ## Choices made without an experiment
 
@@ -282,4 +302,4 @@ With $29.05 spent and $35.95 left, the split was changed: $9 for the remaining b
 
 ## Spend
 
-$33.26 of $65 after entry 25: development $13.52, evaluation $19.74.
+$33.56 of $65 after entry 26: development $13.82, evaluation $19.74.
