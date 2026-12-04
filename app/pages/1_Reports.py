@@ -13,9 +13,12 @@ by_id = {e["docket_id"]: e for e in entries}
 
 # ---- sidebar: which docket and which version ----
 ids = list(by_id)
-chosen = st.session_state.get("docket", ids[0])
-docket_id = st.sidebar.selectbox("Docket", ids, index=ids.index(chosen) if chosen in ids else 0)
-st.session_state["docket"] = docket_id
+# the picker is bound to session state; the Home page's "Open the report" passes its choice as "open_docket"
+if st.session_state.get("open_docket") in ids:
+    st.session_state["docket"] = st.session_state.pop("open_docket")
+if st.session_state.get("docket") not in ids:
+    st.session_state["docket"] = ids[0]
+docket_id = st.sidebar.selectbox("Docket", ids, key="docket")
 entry = by_id[docket_id]
 version = "finished"
 if entry["finished"] and entry["has_open"]:
@@ -61,7 +64,7 @@ if agency_part:
                                      key=f"agency-page-{docket_id}-{asked}")
             for block in viewer.page(found, number, 10):
                 with st.container(border=True):
-                    st.markdown(viewer.safe(block.text.replace("## ", "#### ", 1)))
+                    st.markdown(viewer.safe(viewer.trim(block.text, asked).replace("## ", "#### ", 1)))
 
 with tabs["All arguments"]:
     every = viewer.blocks(viewer.read(docket_id, "report_arguments.md") or "")
@@ -76,7 +79,7 @@ with tabs["All arguments"]:
                              key=f"arguments-page-{docket_id}-{version}-{query}-{stance}")
     for block in viewer.page(found, number):
         with st.container(border=True):
-            st.markdown(viewer.safe(block.text.replace("## ", "#### ", 1)))
+            st.markdown(viewer.safe(viewer.trim(block.text, query).replace("## ", "#### ", 1)))
 
 with tabs["How it was read"]:
     st.markdown(viewer.safe(opening))

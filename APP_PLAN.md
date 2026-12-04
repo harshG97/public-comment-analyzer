@@ -49,7 +49,7 @@ Reader outputs (claims) are not shipped; quotes come from `report_arguments.md`.
 ### 3.3 Rendering rules
 
 - **Links.** The reports link to each other by file name (`report_arguments.md`). The viewer rewrites those links to switch tabs.
-- **Comment text is untrusted.** Quotes are commenters' own words. Streamlit does not render raw HTML in markdown by default, and it stays off. Markdown link and image syntax inside quotes is escaped, so a comment cannot plant a clickable link or an image in the page.
+- **Comment text is untrusted.** Quotes are commenters' own words. Streamlit does not render raw HTML in markdown by default, and it stays off. Markdown links and images are shown as plain text, and bare web and email addresses, which Streamlit would otherwise make clickable, are shown as code, so a comment cannot plant a clickable link or an image in the page.
 - **Long files.** The ICE arguments file is 1.2 MB. It is shown argument by argument, with search and paging, not as one block.
 
 ## 4. Live tool

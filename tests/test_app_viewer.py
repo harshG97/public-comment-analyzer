@@ -11,9 +11,18 @@ def test_text_from_comments_cannot_plant_links_images_or_formulas():
             'Every argument is in [report_arguments.md](report_arguments.md).')
     out = viewer.safe(text)
     assert "](" not in out and "![" not in out
-    assert "our site (http://example.com)" in out and "[image: chart]" in out
+    assert "our site (`http://example.com`)" in out and "[image: chart]" in out
     assert "costs \\$5 to \\$10" in out
     assert "is in the All arguments tab." in out
+
+
+def test_bare_web_and_email_addresses_are_shown_as_code_so_they_are_not_clickable():
+    out = viewer.safe('See https://www.federalregister.gov/d/2025-16554/p-2. Write to jane.doe@example.org, or www.dhs.gov!')
+    assert out == ('See `https://www.federalregister.gov/d/2025-16554/p-2`. Write to `jane.doe@example.org`, '
+                   'or `www.dhs.gov`!')
+    # "$" is escaped outside code spans only, and a stray backtick in a comment cannot open a code span
+    assert viewer.safe("Pay $5 at http://x.org/?a=$1") == "Pay \\$5 at `http://x.org/?a=$1`"
+    assert viewer.safe("a `b $3") == "a 'b \\$3"
 
 
 def test_a_finished_report_splits_into_summary_and_agency_section():
@@ -47,3 +56,12 @@ def test_the_summary_starts_at_the_sentiment_and_titles_lose_markdown_marks():
     assert rest.startswith("## Overall sentiment") and rest.endswith("- x")
     assert viewer.split_intro("## At a glance\n- x") == ("", "## At a glance\n- x")
     assert viewer.split_title("# Summary of public comments: **Delisting the Hawk **\nbody")[0] == "Delisting the Hawk"
+
+
+def test_a_large_block_shows_its_first_items_and_counts_the_rest_with_matches_first():
+    text = "## A1. Big\n\n*oppose; 99 comments*\n\n" + "\n".join(f"- point {n}" for n in range(100)) + "\n\n> \"a quote\" (c1)"
+    short = viewer.trim(text, limit=10)
+    assert short.count("\n- ") == 10 and "*90 more not shown here*" in short and short.endswith('> "a quote" (c1)')
+    found = viewer.trim(text, "point 77", limit=10)
+    assert "- point 77" in found and found.index("- point 77") < found.index("- point 0")
+    assert viewer.trim(text, limit=200) == text

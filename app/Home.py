@@ -40,7 +40,7 @@ for row in range(0, len(entries), 2):
             if entry["sentiment"]:
                 st.markdown(f"Overall: **{entry['sentiment']}** ({viewer.safe(entry['stance_counts'])})")
             if st.button("Open the report", key=f"open-{entry['docket_id']}"):
-                st.session_state["docket"] = entry["docket_id"]
+                st.session_state["open_docket"] = entry["docket_id"]
                 st.switch_page("pages/1_Reports.py")
 
 st.divider()
