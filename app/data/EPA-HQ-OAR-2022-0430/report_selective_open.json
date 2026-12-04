@@ -1,0 +1,574 @@
+[
+ {
+  "where": "overview",
+  "text": "Industry commenters opposed the allocation approach because it harms import-supplied aftermarket access, saying the market has not adjusted to the 2022/2023 allocations and that servicers, contractors and small customers face higher prices and reduced availability.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::1",
+    null
+   ],
+   [
+    "EPA-HQ-OAR-2022-0430::arg::1",
+    0
+   ],
+   [
+    "EPA-HQ-OAR-2022-0430::arg::1",
+    1
+   ]
+  ],
+  "comments": 42,
+  "problems": []
+ },
+ {
+  "where": "overview",
+  "text": "Industry commenters asked EPA to add 2020 and 2021 to the baseline years so allocations reflect current market share, saying those years rest on verifiable data and were not distorted by COVID or stockpiling.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::2",
+    null
+   ],
+   [
+    "EPA-HQ-OAR-2022-0430::arg::2",
+    0
+   ],
+   [
+    "EPA-HQ-OAR-2022-0430::arg::2",
+    2
+   ],
+   [
+    "EPA-HQ-OAR-2022-0430::arg::2",
+    3
+   ],
+   [
+    "EPA-HQ-OAR-2022-0430::arg::2",
+    4
+   ]
+  ],
+  "comments": 35,
+  "problems": []
+ },
+ {
+  "where": "overview",
+  "text": "Industry and advocacy commenters supported keeping the 2011-2019 baseline and the Framework Rule methodology for 2024-2028, saying it is stable and well understood, and that 2020-2021 were distorted by COVID, stockpiling, dumping and market manipulation.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::3",
+    null
+   ],
+   [
+    "EPA-HQ-OAR-2022-0430::arg::3",
+    0
+   ],
+   [
+    "EPA-HQ-OAR-2022-0430::arg::3",
+    1
+   ],
+   [
+    "EPA-HQ-OAR-2022-0430::arg::3",
+    3
+   ]
+  ],
+  "comments": 19,
+  "problems": []
+ },
+ {
+  "where": "overview",
+  "text": "Industry, individual, advocacy and other commenters supported the proposed rule and the allowance allocation and trading system, and asked EPA to finalize it promptly while keeping the Framework Rule methodology.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::4",
+    null
+   ],
+   [
+    "EPA-HQ-OAR-2022-0430::arg::4",
+    0
+   ],
+   [
+    "EPA-HQ-OAR-2022-0430::arg::4",
+    1
+   ],
+   [
+    "EPA-HQ-OAR-2022-0430::arg::4",
+    3
+   ]
+  ],
+  "comments": 16,
+  "problems": []
+ },
+ {
+  "where": "overview",
+  "text": "Industry commenters asked EPA to deny, withhold or revoke allowances for importers that circumvented antidumping and countervailing duty orders, and to consult CBP.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::5",
+    null
+   ],
+   [
+    "EPA-HQ-OAR-2022-0430::arg::5",
+    0
+   ]
+  ],
+  "comments": 11,
+  "problems": []
+ },
+ {
+  "where": "overview",
+  "text": "Industry, advocacy and other commenters asked EPA to require consumption allowances at import for HFCs contained in imported products and equipment such as aerosols and pre-charged air conditioners, saying the exclusion disadvantages domestic manufacturers and undermines the phasedown.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::8",
+    null
+   ],
+   [
+    "EPA-HQ-OAR-2022-0430::arg::8",
+    1
+   ],
+   [
+    "EPA-HQ-OAR-2022-0430::arg::8",
+    2
+   ],
+   [
+    "EPA-HQ-OAR-2022-0430::arg::8",
+    3
+   ]
+  ],
+  "comments": 9,
+  "problems": []
+ },
+ {
+  "where": "Access for import-supplied aftermarket servicers",
+  "text": "Industry commenters opposed the proposed approach and asked EPA to recognize all current market participants and keep import-supplied refrigerant viable, available and affordable for servicers, contractors, property owners and small commercial customers.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::1",
+    null
+   ]
+  ],
+  "comments": 42,
+  "problems": []
+ },
+ {
+  "where": "Access for import-supplied aftermarket servicers",
+  "text": "Commenters said EPA is wrong that the market has adjusted to the 2022/2023 allocations, because large legacy suppliers sell only in quantities or at prices small distributors cannot afford, or only to favored customers, while prices rose and availability fell.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::1",
+    0
+   ]
+  ],
+  "comments": 24,
+  "problems": []
+ },
+ {
+  "where": "Access for import-supplied aftermarket servicers",
+  "text": "Commenters said the 2022-2023 allocation procedure harmed wholesale refrigerant businesses through higher costs and reduced availability, and that allocations should be distributed more equitably to aftermarket-focused companies.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::1",
+    1
+   ]
+  ],
+  "comments": 20,
+  "problems": []
+ },
+ {
+  "where": "Access for import-supplied aftermarket servicers",
+  "text": "Commenters said EPA's concern about disrupting the market by changing the allocation scheme is flawed because the aftermarket is already disrupted, and keeping the current baseline would make the disruption permanent and raise prices and shortages, especially for small businesses and disadvantaged consumers.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::1",
+    2
+   ]
+  ],
+  "comments": 14,
+  "problems": []
+ },
+ {
+  "where": "Access for import-supplied aftermarket servicers",
+  "text": "Commenters said the allocation scheme must allow significant aftermarket uses supplied in part by imports, and that a robust import market keeps prices affordable and spares homeowners and disadvantaged communities costly premature equipment replacement.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::1",
+    3
+   ],
+   [
+    "EPA-HQ-OAR-2022-0430::arg::1",
+    7
+   ]
+  ],
+  "comments": 14,
+  "problems": []
+ },
+ {
+  "where": "Access for import-supplied aftermarket servicers",
+  "text": "A commenter said they do not object to the HFC phasedown itself but asked EPA to recognize all current market participants so supply is not limited more than necessary and customers can service existing equipment.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::1",
+    4
+   ]
+  ],
+  "comments": 14,
+  "problems": []
+ },
+ {
+  "where": "Access for import-supplied aftermarket servicers",
+  "text": "Commenters said allocations based on the 2011-2013 (or 2011-2019) baseline do not reflect the current aftermarket, which grew mainly after 2016, and will reduce HFC availability and cause commercial and financial harm. They asked EPA to use current supply and demand and accommodate uses outside the baseline years.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::1",
+    5
+   ]
+  ],
+  "comments": 9,
+  "problems": []
+ },
+ {
+  "where": "Access for import-supplied aftermarket servicers",
+  "text": "Commenters said allocations must be reasonable and equitable so aftermarket companies with long-term contracts relying on imported refrigerant can keep serving residential and small commercial customers, and asked EPA to consult stakeholders on the individual allocation process.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::1",
+    6
+   ]
+  ],
+  "comments": 9,
+  "problems": []
+ },
+ {
+  "where": "Support for the proposed rule",
+  "text": "Commenters supported finalizing the proposed rule promptly, keeping the Framework Rule methodology and the allowance allocation and trading system, and continuing to engage stakeholders.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::4",
+    null
+   ]
+  ],
+  "comments": 16,
+  "problems": []
+ },
+ {
+  "where": "Support for the proposed rule",
+  "text": "Commenters strongly supported the proposed allocation rule and the AIM Act phasedown it implements, including the allocation program as a necessary component and a rapid, vigorous phasedown under the AIM Act and Kigali Amendment.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::4",
+    0
+   ]
+  ],
+  "comments": 7,
+  "problems": []
+ },
+ {
+  "where": "HFCs in imported products",
+  "text": "Industry, advocacy and other commenters asked EPA to require consumption allowances at import for HFCs contained in imported products and equipment, such as aerosols and pre-charged air conditioners, and to count them in baselines and the phasedown.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::8",
+    null
+   ]
+  ],
+  "comments": 9,
+  "problems": []
+ },
+ {
+  "where": "Heel reporting",
+  "text": "Industry commenters asked EPA to reduce the 10% default heel presumption or replace it with a provisional or actual reported heel quantity, kept auditable through transaction data.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::12",
+    null
+   ]
+  ],
+  "comments": 7,
+  "problems": []
+ },
+ {
+  "where": "Heel reporting",
+  "text": "Commenters asked that importers be allowed to submit a provisional heel estimate and correct it to the exact quantity afterward, with allowances reconciled and supporting data kept for audit, rather than being bound by a fixed presumption.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::12",
+    0
+   ]
+  ],
+  "comments": 6,
+  "problems": []
+ },
+ {
+  "where": "Baseline years for allocation",
+  "text": "Industry commenters opposed the proposed baseline and asked EPA to add 2020 and 2021 to the baseline years so allocations reflect current market share and the latest business practices.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::2",
+    null
+   ],
+   [
+    "EPA-HQ-OAR-2022-0430::arg::2",
+    0
+   ]
+  ],
+  "comments": 35,
+  "problems": []
+ },
+ {
+  "where": "Baseline years for allocation",
+  "text": "Commenters said excluding 2020 and 2021 understates the market share of aftermarket-focused suppliers that were still growing, leaving wholesalers unable to obtain replacement HFCs and HVAC contractors unable to serve customers.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::2",
+    1
+   ]
+  ],
+  "comments": 30,
+  "problems": []
+ },
+ {
+  "where": "Baseline years for allocation",
+  "text": "Commenters said the 2020-2021 data is as robust as 2011-2019 data because it was rechecked, recertified and verified through GHGRP and Section 114 requests, and that EPA has time to resolve anomalies.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::2",
+    2
+   ]
+  ],
+  "comments": 13,
+  "problems": []
+ },
+ {
+  "where": "Baseline years for allocation",
+  "text": "Commenters said COVID-19 and supply chain disruptions affected all market participants equally and do not justify excluding 2020-2021, particularly since averaging the three highest years lets each company use its best years.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::2",
+    3
+   ]
+  ],
+  "comments": 13,
+  "problems": []
+ },
+ {
+  "where": "Baseline years for allocation",
+  "text": "Commenters said stockpiling and market manipulation concerns for 2020-2021 are unfounded or speculative, citing steady consumption growth, the unforeseeable passage of the AIM Act in 2020, imports that reflected aftermarket growth, and inventory that eased the initial phasedown price shock.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::2",
+    4
+   ]
+  ],
+  "comments": 13,
+  "problems": []
+ },
+ {
+  "where": "Baseline years for allocation",
+  "text": "Commenters said averaging each entity's three highest years already guards against anomalous years, so excluding 2020 and 2021 is unnecessary.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::2",
+    5
+   ]
+  ],
+  "comments": 11,
+  "problems": []
+ },
+ {
+  "where": "Baseline years for allocation",
+  "text": "Industry and advocacy commenters supported keeping the 2011-2019 baseline, each entity's average of its three highest years, and not adding 2020-2021 or later years.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::3",
+    null
+   ]
+  ],
+  "comments": 19,
+  "problems": []
+ },
+ {
+  "where": "Baseline years for allocation",
+  "text": "Commenters said the 2011-2019 data is well understood, thoroughly reviewed, equitable and stable, and minimizes market disruption.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::3",
+    0
+   ]
+  ],
+  "comments": 16,
+  "problems": []
+ },
+ {
+  "where": "Baseline years for allocation",
+  "text": "Commenters said 2020 and 2021 data should not be used because COVID-19, supply chain disruption, stockpiling in anticipation of the AIM Act, dumping and market manipulation distorted those years.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::3",
+    1
+   ]
+  ],
+  "comments": 10,
+  "problems": []
+ },
+ {
+  "where": "Eligibility and circumvention",
+  "text": "Industry commenters asked EPA to deny, withhold, revoke or adjust allowances and import data for importers that circumvented antidumping and countervailing duty orders or manipulated the market, and to coordinate with CBP.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::5",
+    null
+   ]
+  ],
+  "comments": 11,
+  "problems": []
+ },
+ {
+  "where": "Eligibility and circumvention",
+  "text": "Industry commenters asked EPA to require recent HFC production or import activity in 2020, 2021 or 2022 to qualify for allowances, and to redistribute or exclude inactive or violating entities.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::13",
+    null
+   ]
+  ],
+  "comments": 6,
+  "problems": []
+ },
+ {
+  "where": "Prior investments and phasedown schedule",
+  "text": "Industry commenters said EPA should not penalize prior manufacturing improvements and investments under the new allocation system, noting that alternative refrigerants are not yet deployable.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::6",
+    null
+   ],
+   [
+    "EPA-HQ-OAR-2022-0430::arg::6",
+    0
+   ]
+  ],
+  "comments": 9,
+  "problems": []
+ },
+ {
+  "where": "Prior investments and phasedown schedule",
+  "text": "Industry commenters said a phasedown schedule that differs from past CFC and HCFC allocations would be unduly burdensome.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::6",
+    0
+   ]
+  ],
+  "comments": 9,
+  "problems": []
+ },
+ {
+  "where": "Transfers and offsets",
+  "text": "Industry and other commenters asked EPA to lower the 5% transfer offset to 1% or 0.1% and to apply no offset to tolling and swap agreements, saying the offset discourages transfers and impedes liquidity.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::7",
+    null
+   ]
+  ],
+  "comments": 9,
+  "problems": []
+ },
+ {
+  "where": "Transfers and offsets",
+  "text": "Commenters said the 5% offset favors imports over domestic sourcing and is not supported by record evidence, and pointed to the 0.1% offset used in the ODS/HCFC programs.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::7",
+    0
+   ]
+  ],
+  "comments": 9,
+  "problems": []
+ },
+ {
+  "where": "Length of the methodology",
+  "text": "Industry commenters asked EPA to apply the allocation methodology through 2030, or preferably the full 2024-2036 phasedown, and to allocate over longer periods to give market certainty and stability.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::10",
+    null
+   ],
+   [
+    "EPA-HQ-OAR-2022-0430::arg::10",
+    0
+   ]
+  ],
+  "comments": 7,
+  "problems": []
+ },
+ {
+  "where": "Length of the methodology",
+  "text": "Commenters said EPA's speculation about future market changes is a non-statutory rationale that is insufficient for limiting the period.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::10",
+    0
+   ]
+  ],
+  "comments": 7,
+  "problems": []
+ },
+ {
+  "where": "Allowance fees and auctions",
+  "text": "Industry and other commenters opposed fees or auctions for allowances, saying the AIM Act gives EPA no authority for them and that EPA must respond to comments on that authority with economic analysis.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::14",
+    null
+   ]
+  ],
+  "comments": 6,
+  "problems": []
+ },
+ {
+  "where": "Pace of the phasedown and readiness of alternatives",
+  "text": "Industry commenters and individuals opposed the pace of the HFC phasedown, saying it should slow or wait because alternatives, codes and equipment are not ready. They said restricted supply raises costs, forces premature equipment replacement and lacks cost-benefit justification.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::9",
+    null
+   ]
+  ],
+  "comments": 9,
+  "problems": []
+ },
+ {
+  "where": "Pace of the phasedown and readiness of alternatives",
+  "text": "Commenters said that shifting to alternative refrigerants without changing equipment is speculative and that new formulas are not yet deployable. They added that regulatory uncertainty makes investments and upgrades risky.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::9",
+    0
+   ]
+  ],
+  "comments": 7,
+  "problems": []
+ },
+ {
+  "where": "Same-day documentation and daily reporting",
+  "text": "Commenters opposed the same-day documentation and daily reporting requirements, saying they are burdensome, unjustified, unneeded given quarterly reporting and tracking, and impractical. They asked that the requirements be eliminated or relaxed, for example to 14 days.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::11",
+    null
+   ]
+  ],
+  "comments": 7,
+  "problems": []
+ },
+ {
+  "where": "Laboratory accreditation for testing",
+  "text": "Industry commenters asked EPA to accept AHRI-certified laboratories, labs meeting other quality standards such as ISO 9001, and equivalent analytical methods rather than requiring only ISO 17025 accreditation. They also asked EPA to delay any accreditation requirement.",
+  "sources": [
+   [
+    "EPA-HQ-OAR-2022-0430::arg::15",
+    null
+   ]
+  ],
+  "comments": 6,
+  "problems": []
+ }
+]

@@ -1,0 +1,822 @@
+[
+ {
+  "where": "overview",
+  "text": "Commenters opposed delisting and asked that the Hawaiian hawk keep its Endangered Species Act protections, saying it lives only on Hawai'i Island, faces development, Rapid Ohia Death, shooting and poaching, and catastrophe risk, and has cultural importance as an aumakua.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.1",
+    null
+   ]
+  ],
+  "comments": 125,
+  "problems": []
+ },
+ {
+  "where": "overview",
+  "text": "Commenters said the population data, surveys and modeling behind the proposal are inadequate, outdated or unreliable and do not meet the best-available-science standard.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.2",
+    null
+   ]
+  ],
+  "comments": 31,
+  "problems": []
+ },
+ {
+  "where": "overview",
+  "text": "Commenters said the Service's analysis of habitat threats is flawed, including its claim of no foreseeable threats, its reliance on agricultural zoning, and its use of unquantified restoration, koa plantations and strawberry guava biocontrol.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.3",
+    0
+   ],
+   [
+    "FWS-R1-ES-2007-0024::arg::1.3",
+    1
+   ],
+   [
+    "FWS-R1-ES-2007-0024::arg::1.3",
+    2
+   ],
+   [
+    "FWS-R1-ES-2007-0024::arg::1.3",
+    5
+   ],
+   [
+    "FWS-R1-ES-2007-0024::arg::1.3",
+    6
+   ]
+  ],
+  "comments": 21,
+  "problems": []
+ },
+ {
+  "where": "overview",
+  "text": "Commenters said delisting is premature and the Service should wait until more research on population, range, new stressors and unknown impacts is completed.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.4",
+    null
+   ]
+  ],
+  "comments": 21,
+  "problems": []
+ },
+ {
+  "where": "overview",
+  "text": "Commenters said delisting appears driven by military, development, industry or petitioner interests rather than science, and that the Service should decide on sound science.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.5",
+    null
+   ]
+  ],
+  "comments": 20,
+  "problems": []
+ },
+ {
+  "where": "overview",
+  "text": "Commenters said state and county rules, unregulated private forest clearing, and the Migratory Bird Treaty Act cannot replace Endangered Species Act protection if the hawk is delisted.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.9",
+    null
+   ]
+  ],
+  "comments": 10,
+  "problems": []
+ },
+ {
+  "where": "overview",
+  "text": "Commenters supported delisting, saying the hawk population has recovered, has adapted to humans and varied habitat, and that the post-delisting monitoring plan is sound and a better use of resources.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.10",
+    null
+   ]
+  ],
+  "comments": 8,
+  "problems": []
+ },
+ {
+  "where": "Support for delisting",
+  "text": "Commenters supported removing the Hawaiian hawk from the endangered species list because its population has recovered, it adapts well, and monitoring and resources are better used elsewhere.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.10",
+    null
+   ]
+  ],
+  "comments": 8,
+  "problems": []
+ },
+ {
+  "where": "Opposition to delisting and calls to withdraw",
+  "text": "Commenters said the Hawaiian hawk should not be delisted and should keep its Endangered Species Act protections.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.1",
+    0
+   ]
+  ],
+  "comments": 102,
+  "problems": []
+ },
+ {
+  "where": "Opposition to delisting and calls to withdraw",
+  "text": "Commenters said the Service should withdraw the delisting proposal or deny the petition and keep the hawk listed.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.11",
+    null
+   ]
+  ],
+  "comments": 8,
+  "problems": []
+ },
+ {
+  "where": "Opposition to delisting and calls to withdraw",
+  "text": "Commenters said delisting would risk returning the hawk to near-extinction and could lead to its extinction.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.1",
+    10
+   ]
+  ],
+  "comments": 12,
+  "problems": []
+ },
+ {
+  "where": "Opposition to delisting and calls to withdraw",
+  "text": "Commenters said the hawk has improved but remains rare and has only begun to recover, so it is not recovered enough to justify delisting.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.1",
+    19
+   ],
+   [
+    "FWS-R1-ES-2007-0024::arg::1.1",
+    37
+   ]
+  ],
+  "comments": 9,
+  "problems": []
+ },
+ {
+  "where": "Opposition to delisting and calls to withdraw",
+  "text": "Commenters said that where evidence is uncertain, the Service should take the cautious course and keep the hawk listed.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.1",
+    18
+   ]
+  ],
+  "comments": 7,
+  "problems": []
+ },
+ {
+  "where": "Opposition to delisting and calls to withdraw",
+  "text": "Commenters said the hawk is sacred to Native Hawaiians as an aumakua, and that delisting would devalue it.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.1",
+    5
+   ]
+  ],
+  "comments": 15,
+  "problems": []
+ },
+ {
+  "where": "Opposition to delisting and calls to withdraw",
+  "text": "Commenters said the extinction or near-extinction of native Hawaiian birds shows the hawk's vulnerability and argues for keeping it protected.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.1",
+    16
+   ]
+  ],
+  "comments": 8,
+  "problems": []
+ },
+ {
+  "where": "Limited range and small, vulnerable population",
+  "text": "Commenters said the hawk lives and breeds only on part of Hawai'i Island, which makes it vulnerable.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.1",
+    1
+   ]
+  ],
+  "comments": 20,
+  "problems": []
+ },
+ {
+  "where": "Limited range and small, vulnerable population",
+  "text": "Commenters said a single population on one island is at risk of extinction from a hurricane, volcanic event, disease or other catastrophe.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.1",
+    4
+   ]
+  ],
+  "comments": 15,
+  "problems": []
+ },
+ {
+  "where": "Limited range and small, vulnerable population",
+  "text": "Commenters said the hawk once lived on other Hawaiian islands, so its range is greatly reduced and it is not recovered across its range.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.1",
+    6
+   ]
+  ],
+  "comments": 14,
+  "problems": []
+ },
+ {
+  "where": "Limited range and small, vulnerable population",
+  "text": "Commenters said a population of about 3,000 birds with low genetic diversity is too small to be considered stable or secure.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.1",
+    14
+   ]
+  ],
+  "comments": 9,
+  "problems": []
+ },
+ {
+  "where": "Limited range and small, vulnerable population",
+  "text": "Commenters said the hawk's slow reproduction means it cannot recover quickly and is vulnerable.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.1",
+    17
+   ]
+  ],
+  "comments": 8,
+  "problems": []
+ },
+ {
+  "where": "Limited range and small, vulnerable population",
+  "text": "Commenters said their own sightings in Hilo, Kona, Volcano and elsewhere show fewer hawks than before, contradicting the claim of recovery.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.1",
+    7
+   ]
+  ],
+  "comments": 13,
+  "problems": []
+ },
+ {
+  "where": "Limited range and small, vulnerable population",
+  "text": "Commenters said recent road-killed hawks and fewer fledglings and successful pairs suggest rising mortality and a declining population.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.1",
+    38
+   ]
+  ],
+  "comments": 3,
+  "problems": []
+ },
+ {
+  "where": "Habitat loss and degradation",
+  "text": "Commenters said ongoing and planned development is destroying hawk nesting and hunting habitat.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.1",
+    2
+   ]
+  ],
+  "comments": 17,
+  "problems": []
+ },
+ {
+  "where": "Habitat loss and degradation",
+  "text": "Commenters said rapid human population growth shrinks habitat and increases invasive species, pollution, hunting, poaching and human-hawk conflict.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.1",
+    8
+   ]
+  ],
+  "comments": 13,
+  "problems": []
+ },
+ {
+  "where": "Habitat loss and degradation",
+  "text": "Commenters said habitat trends are negative because of urbanization, invasive species and ohia dieback, and that the Service dismisses this.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.1",
+    12
+   ]
+  ],
+  "comments": 11,
+  "problems": []
+ },
+ {
+  "where": "Habitat loss and degradation",
+  "text": "Commenters said delisting would let people destroy hawk habitat, fell nest trees and clear native forest, since the listing is a barrier to over-development.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.1",
+    22
+   ]
+  ],
+  "comments": 6,
+  "problems": []
+ },
+ {
+  "where": "Habitat loss and degradation",
+  "text": "Commenters said Rapid Ohia Death is killing the ohia, the hawk's preferred nesting tree, has no treatment, and was not assessed in the proposal.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.1",
+    3
+   ]
+  ],
+  "comments": 17,
+  "problems": []
+ },
+ {
+  "where": "Habitat loss and degradation",
+  "text": "Commenters said invasive plants such as strawberry guava, albizia and fountain grass are converting habitat into monocultures unsuitable for the hawk.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.1",
+    30
+   ]
+  ],
+  "comments": 4,
+  "problems": []
+ },
+ {
+  "where": "Habitat loss and degradation",
+  "text": "Commenters said conversion of agricultural and fallow land to biodiesel, eucalyptus or other crops threatens habitat.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.1",
+    29
+   ]
+  ],
+  "comments": 4,
+  "problems": []
+ },
+ {
+  "where": "Habitat loss and degradation",
+  "text": "Commenters said the Kilauea eruption has destroyed native forest hawk habitat, and its full effects should be assessed before delisting.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.1",
+    13
+   ]
+  ],
+  "comments": 10,
+  "problems": []
+ },
+ {
+  "where": "Habitat loss and degradation",
+  "text": "Commenters said volcanic smog and toxic emissions may limit hawk population growth and damage habitat and prey.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.1",
+    31
+   ]
+  ],
+  "comments": 4,
+  "problems": []
+ },
+ {
+  "where": "Habitat loss and degradation",
+  "text": "Commenters said drought, fire and altered ohia flowering degrade habitat and food supply and should be addressed before delisting.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.1",
+    32
+   ]
+  ],
+  "comments": 4,
+  "problems": []
+ },
+ {
+  "where": "Habitat loss and degradation",
+  "text": "Commenters said climate change will intensify storms and hurricanes, and that the Service failed to analyze these impacts on hawk habitat.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.1",
+    11
+   ]
+  ],
+  "comments": 12,
+  "problems": []
+ },
+ {
+  "where": "Other threats to the hawk",
+  "text": "Commenters said people shoot, harass and poach hawks, and that delisting would increase killing by residents protecting chickens and pets and by hunters.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.1",
+    9
+   ]
+  ],
+  "comments": 13,
+  "problems": []
+ },
+ {
+  "where": "Other threats to the hawk",
+  "text": "Commenters said West Nile virus and other introduced diseases, including avian malaria spread by climate change, could devastate the hawk, and that the Service's dismissal of the risk is unsupported.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.1",
+    15
+   ]
+  ],
+  "comments": 8,
+  "problems": []
+ },
+ {
+  "where": "Other threats to the hawk",
+  "text": "Commenters said little fire ants, the varroa mite, loss of the Hawaiian crow as prey, and introduced predators and competitors threaten the hawk.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.1",
+    21
+   ]
+  ],
+  "comments": 6,
+  "problems": []
+ },
+ {
+  "where": "Other threats to the hawk",
+  "text": "Commenters said rodenticides and farm pesticides poison hawks and that the threat grows with development.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.1",
+    26
+   ]
+  ],
+  "comments": 5,
+  "problems": []
+ },
+ {
+  "where": "Other threats to the hawk",
+  "text": "Commenters said powerline collisions, wind farms, pollution and other human-caused threats should be addressed before delisting.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.1",
+    43
+   ]
+  ],
+  "comments": 2,
+  "problems": []
+ },
+ {
+  "where": "Other threats to the hawk",
+  "text": "Commenters said the Service has not shown that the five ESA listing factors are resolved, since habitat and manmade threats persist.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.1",
+    45
+   ]
+  ],
+  "comments": 2,
+  "problems": []
+ },
+ {
+  "where": "Adequacy of the science and the habitat analysis",
+  "text": "Commenters said the evidence, rationale and data supporting delisting are inadequate or speculative and do not meet the best-available-science standard.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.2",
+    0
+   ]
+  ],
+  "comments": 11,
+  "problems": []
+ },
+ {
+  "where": "Adequacy of the science and the habitat analysis",
+  "text": "Commenters said the Service's population numbers may be inaccurate, and that subjective counting techniques make them a weak basis for delisting.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.2",
+    1
+   ]
+  ],
+  "comments": 9,
+  "problems": []
+ },
+ {
+  "where": "Adequacy of the science and the habitat analysis",
+  "text": "A commenter said playback surveys inflate density and that the estimate roughly doubling from about 1,600 to 3,000 with no change in density or distribution is not credible.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.2",
+    8
+   ]
+  ],
+  "comments": 1,
+  "problems": []
+ },
+ {
+  "where": "Adequacy of the science and the habitat analysis",
+  "text": "A commenter said the authors of the cited studies caution against delisting because more study is needed and the data show at most a stable population over a decade.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.2",
+    11
+   ]
+  ],
+  "comments": 1,
+  "problems": []
+ },
+ {
+  "where": "Adequacy of the science and the habitat analysis",
+  "text": "Commenters said the claim of no foreseeable threats to hawk habitat is unsupported and that the 20-year foreseeable-future window is too short.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.3",
+    0
+   ]
+  ],
+  "comments": 10,
+  "problems": []
+ },
+ {
+  "where": "Adequacy of the science and the habitat analysis",
+  "text": "Commenters said agriculture-zoned land, including undeveloped Puna lots, can be developed, so the Service understates habitat loss and misreads land-use data.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.3",
+    1
+   ]
+  ],
+  "comments": 6,
+  "problems": []
+ },
+ {
+  "where": "Adequacy of the science and the habitat analysis",
+  "text": "Commenters said the strawberry guava biocontrol agent is of unproven effectiveness and cannot justify delisting.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.3",
+    6
+   ]
+  ],
+  "comments": 4,
+  "problems": []
+ },
+ {
+  "where": "Adequacy of the science and the habitat analysis",
+  "text": "Commenters said the habitat analysis omits grazing, logging, native forest loss and invasive plants, and should quantify threatened acreage.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.3",
+    7
+   ]
+  ],
+  "comments": 3,
+  "problems": []
+ },
+ {
+  "where": "Recovery plan and legal concerns",
+  "text": "Commenters said the 1984 recovery plan lacks objective measurable delisting criteria, few of its actions are complete, and reaching its population target does not show recovery.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.14",
+    1
+   ]
+  ],
+  "comments": 2,
+  "problems": []
+ },
+ {
+  "where": "Recovery plan and legal concerns",
+  "text": "Commenters said the recovery plan's criteria and the 3,000-bird target are arbitrary or unmet and cannot support a finding of recovery.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.14",
+    null
+   ]
+  ],
+  "comments": 4,
+  "problems": []
+ },
+ {
+  "where": "Recovery plan and legal concerns",
+  "text": "Commenters said delisting would be arbitrary and capricious under the Administrative Procedure Act because it is not reasoned decision-making and ignores important aspects.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.15",
+    0
+   ]
+  ],
+  "comments": 4,
+  "problems": []
+ },
+ {
+  "where": "Recovery plan and legal concerns",
+  "text": "Commenters said delisting would violate Administrative Procedure Act and Endangered Species Act requirements and rest on an outdated status review.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.15",
+    null
+   ]
+  ],
+  "comments": 4,
+  "problems": []
+ },
+ {
+  "where": "Timing and further research",
+  "text": "Commenters said delisting is premature and the Service should wait or reconsider once the hawk's status has improved further.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.4",
+    0
+   ]
+  ],
+  "comments": 11,
+  "problems": []
+ },
+ {
+  "where": "Timing and further research",
+  "text": "Commenters said more study of the hawk's range, population size, breeding numbers, age structure and productivity is needed before delisting.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.4",
+    1
+   ]
+  ],
+  "comments": 7,
+  "problems": []
+ },
+ {
+  "where": "Timing and further research",
+  "text": "Commenters said the Service should have researched threats and provided that research with the proposal rather than asking the public for information afterward.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.4",
+    5
+   ]
+  ],
+  "comments": 2,
+  "problems": []
+ },
+ {
+  "where": "Motives behind the proposal",
+  "text": "Commenters said the delisting appears motivated by military, development, industry, petitioner or other special interests rather than science.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.5",
+    null
+   ]
+  ],
+  "comments": 20,
+  "problems": []
+ },
+ {
+  "where": "Motives behind the proposal",
+  "text": "Commenters said delisting may be motivated by the Alala release program, since delisting could allow hawks to be killed near release sites.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.5",
+    4
+   ]
+  ],
+  "comments": 2,
+  "problems": []
+ },
+ {
+  "where": "Adequacy of state and other legal protections",
+  "text": "Commenters said state and county rules, unregulated private forest clearing, weak enforcement and the Migratory Bird Treaty Act are inadequate to protect the hawk if it is delisted.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.9",
+    null
+   ]
+  ],
+  "comments": 10,
+  "problems": []
+ },
+ {
+  "where": "Adequacy of state and other legal protections",
+  "text": "Commenters said roughly half of Hawaii's forests, mostly private and agriculturally zoned, have no restrictions on clearing native forest.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.9",
+    0
+   ]
+  ],
+  "comments": 3,
+  "problems": []
+ },
+ {
+  "where": "Adequacy of state and other legal protections",
+  "text": "Commenters said state and county regulations, state law on agricultural land and the absence of critical habitat are inadequate to protect a delisted hawk.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.9",
+    2
+   ]
+  ],
+  "comments": 3,
+  "problems": []
+ },
+ {
+  "where": "Adequacy of state and other legal protections",
+  "text": "Commenters said the Migratory Bird Treaty Act is ineffective and unfamiliar to the public, so it cannot replace Endangered Species Act protection.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.9",
+    3
+   ]
+  ],
+  "comments": 3,
+  "problems": []
+ },
+ {
+  "where": "Adequacy of state and other legal protections",
+  "text": "Commenters said county grading and grubbing rules leave most development unsupervised and that local forest-clearing prohibitions are not enforced.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.9",
+    4
+   ]
+  ],
+  "comments": 2,
+  "problems": []
+ },
+ {
+  "where": "Requested actions",
+  "text": "Commenters asked the Service to reintroduce or translocate the hawk to other islands in its former range, such as Kauai and Molokai, to spread risk from disease and disasters.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.6",
+    null
+   ],
+   [
+    "FWS-R1-ES-2007-0024::arg::1.6",
+    0
+   ]
+  ],
+  "comments": 12,
+  "problems": []
+ },
+ {
+  "where": "Requested actions",
+  "text": "Commenters said the hawk should remain listed until healthy populations are established on other Hawaiian islands.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.12",
+    null
+   ],
+   [
+    "FWS-R1-ES-2007-0024::arg::1.12",
+    0
+   ]
+  ],
+  "comments": 6,
+  "problems": []
+ },
+ {
+  "where": "Requested actions",
+  "text": "Commenters said that if delisting proceeds, post-delisting monitoring should be strengthened with more frequent surveys, firm funding and clear public explanation.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.7",
+    null
+   ]
+  ],
+  "comments": 12,
+  "problems": []
+ },
+ {
+  "where": "Requested actions",
+  "text": "Commenters said monitoring every five years is too infrequent to catch rapid declines, and that it should be more frequent and last longer than 20 years.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.7",
+    2
+   ]
+  ],
+  "comments": 3,
+  "problems": []
+ },
+ {
+  "where": "Requested actions",
+  "text": "Commenters said the Service should designate critical habitat, protect hawk habitat from destruction and limit development rather than reduce protection.",
+  "sources": [
+   [
+    "FWS-R1-ES-2007-0024::arg::1.8",
+    null
+   ]
+  ],
+  "comments": 10,
+  "problems": []
+ }
+]

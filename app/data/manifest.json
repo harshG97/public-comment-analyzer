@@ -1,0 +1,72 @@
+[
+ {
+  "docket_id": "FWS-R1-ES-2007-0024",
+  "title": "Delisting Determination for the Hawaiian Hawk",
+  "comments": "164",
+  "arguments": "25 arguments, 140 points",
+  "sampled": false,
+  "read": "Every comment",
+  "sentiment": "against",
+  "stance_counts": "125 oppose, 5 support, 4 modify",
+  "finished": true,
+  "has_open": true,
+  "words": 2275,
+  "words_open": 1495
+ },
+ {
+  "docket_id": "APHIS-2020-0101",
+  "title": "Handling of Animals; Contingency Plans",
+  "comments": "140",
+  "arguments": "32 arguments, 72 points",
+  "sampled": false,
+  "read": "Every comment",
+  "sentiment": "in favour",
+  "stance_counts": "133 support, 4 oppose, 3 modify",
+  "finished": true,
+  "has_open": true,
+  "words": 1507,
+  "words_open": 1006
+ },
+ {
+  "docket_id": "AMS-NOP-19-0106",
+  "title": "Proposed Amendments to the National List of Allowed and Prohibited Substances per 2019 and 2020 NOSB Sunset Review Recommendations to Remove Listings (Crops, Livestock and Handling).",
+  "comments": "60",
+  "arguments": "34 arguments, 88 points",
+  "sampled": false,
+  "read": "Every comment",
+  "sentiment": "against",
+  "stance_counts": "29 oppose, 22 support, 4 unclear, 2 modify",
+  "finished": true,
+  "has_open": true,
+  "words": 1552,
+  "words_open": 871
+ },
+ {
+  "docket_id": "EPA-HQ-OAR-2022-0430",
+  "title": "Phasedown of Hydrofluorocarbons: Allowance Allocation Methodology for 2024 and Later Years",
+  "comments": "102",
+  "arguments": "200 arguments, 350 points",
+  "sampled": false,
+  "read": "Every comment",
+  "sentiment": "against",
+  "stance_counts": "43 modify, 36 oppose, 16 support",
+  "finished": true,
+  "has_open": true,
+  "words": 5221,
+  "words_open": 1792
+ },
+ {
+  "docket_id": "ICEB-2025-0001",
+  "title": "Establishing a Fixed Time Period of Admission and an Extension of Stay Procedure for Nonimmigrant Academic Students, Exchange Visitors, and Representatives of Foreign Information Media",
+  "comments": "21,949",
+  "arguments": "221 arguments, 1,985 points",
+  "sampled": true,
+  "read": "All 749 comments with attachments; one copy of each of 532 form letters (3,170 comments); all 2,211 long typed comments; and a random 1,000 of 15,817 short typed comments. Each sample is spread over 10 groups of similar comments. Numbers marked \"about\" are estimates from those samples",
+  "sentiment": "against",
+  "stance_counts": "about 20,000 oppose, about 610 support, about 560 modify, about 310 unclear",
+  "finished": true,
+  "has_open": false,
+  "words": 4308,
+  "words_open": null
+ }
+]

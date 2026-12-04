@@ -16,6 +16,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+app = ["streamlit>=1.40"]
 embed = ["sentence-transformers>=5", "transformers>=4.56", "numpy>=1.26", "scipy>=1.11", "scikit-learn>=1.4"]
 
 [tool.setuptools.packages.find]
