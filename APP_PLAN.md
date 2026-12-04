@@ -1,6 +1,6 @@
 # Demo app plan
 
-*4 December 2026. A Streamlit app with two parts: a viewer for the finished reports, and a live tool that runs the pipeline on a docket while the visitor watches. Hosted as a Hugging Face Space (Docker, free CPU). Decisions still open are in section 10.*
+*4 December 2026. A Streamlit app with two parts: a viewer for the finished reports, and a live tool that runs the pipeline on a docket while the visitor watches. Hosted as a Hugging Face Space (Docker, free CPU). The decisions taken are in section 10.*
 
 ## 1. What it has to do, and the constraints
 
@@ -44,7 +44,7 @@ Reader outputs (claims) are not shipped; quotes come from `report_arguments.md`.
   2. **What the agency answered:** finished rules only.
   3. **All arguments:** every argument with its points and a quote, with a search box and a filter by stance.
   4. **How it was read:** in full or sampled, the four parts of a sampled docket, what the ranges mean, cost.
-- **Drill-down (phase 2):** each statement gets a small button by its citation; clicking it shows the cited arguments and points, how many comments made each, and a quote. Built from `report_selective.json` and `arguments.jsonl`.
+- **Drill-down (phase 6, after the first deploy):** each statement gets a small button by its citation; clicking it shows the cited arguments and points, how many comments made each, and a quote. Built from `report_selective.json` and `arguments.jsonl`.
 
 ### 3.3 Rendering rules
 
@@ -63,7 +63,7 @@ Reader outputs (claims) are not shipped; quotes come from `report_arguments.md`.
    - whether it would be sampled;
    - a projected cost range;
    - how much of it is already cached.
-3. **Paste an API key** for a docket that isn't cached. It isn't needed for a replay.
+3. **Paste an API key** for a docket that isn't cached, or enter the access code to use the owner's key. Neither is needed for a replay.
 4. **Press Run,** then watch the steps fill in. The report opens in the viewer layout at the end, with a download button.
 
 ### 4.2 Limits on a live run
@@ -117,7 +117,7 @@ The live tool needs four small changes. The command line keeps working as it doe
 - **Hugging Face Space, Docker SDK,** from the Streamlit template (the built-in Streamlit option is deprecated), free CPU tier, `app_port: 8501`.
 - **The image holds:** the `pca` package, `scripts/`, `prompts/`, the app, the data bundle and the replay cache. Not the mirror, the full cache or the raw runs.
 - **Live runs fetch from Mirrulations at run time** (public S3, no account), into a temporary folder.
-- **Secrets:** none needed if every paid run uses the visitor's key. Optional: an `OWNER_KEY` and `ACCESS_CODE` for your own demos.
+- **Secrets:** `OWNER_KEY` and `ACCESS_CODE`, for runs on your key. Visitors' keys are never stored.
 - **Restarts** wipe the disk: live results are lost, the bundle and the replay cache are not. Free Spaces sleep after a period without visitors and take a minute to wake.
 
 ## 7. Testing
@@ -131,12 +131,12 @@ The live tool needs four small changes. The command line keeps working as it doe
 
 | Phase | Work | Done when |
 |---|---|---|
-| 1 | Export script and bundle; Home and Reports pages with tabs, link rewriting and quote escaping | All five reports read well locally |
-| 2 | Drill-down from statements to arguments and quotes; "How well it works" page | Clicking any citation shows its sources |
-| 3 | Events, per-run budget and preflight in the pipeline, with tests | A command-line run writes a full event file |
-| 4 | Live page: preflight, key check, child process, lock, progress view, report at the end; fake mode | A fake run and a replay work end to end locally |
-| 5 | Replay cache export; Dockerfile; deploy to the Space | The public link shows the reports and replays a docket |
-| 6 | One real live run; README section on the app | Time and cost of a live run measured |
+| 1 | Export script and bundle; Home, Reports and "How well it works" pages, with tabs, link rewriting and quote escaping | All five reports read well locally |
+| 2 | Events, per-run budget and preflight in the pipeline, with tests | A command-line run writes a full event file |
+| 3 | Live page: preflight, key or access code, child process, lock, progress view, report at the end; fake mode | A fake run and a replay work end to end locally |
+| 4 | Replay cache export; Dockerfile; deploy to the Space | The public link shows the reports and replays a docket |
+| 5 | One real live run; README section on the app | Time and cost of a live run measured |
+| 6 | Drill-down from statements to arguments and quotes | Clicking any citation shows its sources |
 
 ## 9. Risks
 
@@ -147,11 +147,11 @@ The live tool needs four small changes. The command line keeps working as it doe
 | Prompt injection in a comment reaches the page | No raw HTML, escaped links and images in quotes; outputs stay schema-constrained |
 | A key leaks | Only in the child process's environment; never logged, stored or shown |
 | Two visitors at once | One run at a time; the second can watch |
-| The free Space is too small | Live runs are 50 to 150 comments and the viewer reads small files; measure memory in phase 6 |
+| The free Space is too small | Live runs are 50 to 150 comments and the viewer reads small files; measure memory in phase 5 |
 
-## 10. Decisions to make
+## 10. Decisions (Harsh, 4 December)
 
-1. **Who pays for live runs:** visitors' own keys only (recommended), or also your key behind an access code for your own demos.
-2. **Limits:** at most $2 projected per run and no sampled dockets live (recommended), or other values.
-3. **Where the app code lives:** in this repo under `app/`, with the Space built from it (recommended), or a separate Space repository.
-4. **Drill-down:** in the first version, or after the app is deployed (recommended: after, as phase 2).
+1. **Who pays for live runs:** the visitor's own key for any docket that is not cached. Your own key is also available behind an access code, for your own demos: `OWNER_KEY` and `ACCESS_CODE` are Space secrets, and a run on your key draws on the project's live budget ($0.61 left), with the same $2 cap. Replays of cached featured dockets are free for everyone.
+2. **Limits:** at most $2 projected per run, and no sampled dockets live.
+3. **Where the app code lives:** in this repo under `app/`, with the Space built from it by a Dockerfile.
+4. **Drill-down:** after the first deploy, as phase 2.
